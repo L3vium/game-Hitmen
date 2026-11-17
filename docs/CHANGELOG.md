@@ -21,6 +21,11 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
 - NPC vertical sight: `MaxSightElevationUp` (20°), `AlertedSightElevationUp` (45°), `MaxSightElevationDown` (60°),
   `UpwardFocalElevation`, `UpwardRateMultiplier`; applied to every sight cone test of an NPC
   (`AHitmenAIController::GetSightElevationLimits`).
+- Takedown from above (`UHitmenMeleeComponent::FindAirTakedownTarget` / `TryAirTakedown`, `Server_AirTakedown`,
+  `Multicast_PlayAirTakedown`, `Juice_OnAirTakedown`): falling onto an unaware NPC, or standing on a ledge over one,
+  `F` drops you onto it (`bAirTakedowns`, `AirTakedownMaxHorizontal`, `AirTakedownLedgeReach`, `AirTakedownMinDrop`,
+  `AirTakedownMaxDrop`, `AirTakedownDropSpeed`, `AirTakedownRecoverTime`, `AirTakedownLandingShake`); prompt
+  "Takedown from above".
 - `Tools/Editor/hitmen_patch_0120.py` (steps goobyr, gym_armoury, cover, cover_gym, cover_ldtest) and `Tools/Editor/hitmen_check_labels.py` (labels
   printed on top of each other; `problems 0`).
 

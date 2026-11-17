@@ -299,7 +299,12 @@ with tabs, one row per setting (label left, `< value >` or a slider right) and t
 - **Stealth kill**: `F` next to a target that is not looking at you — from any side, standing or crouched (a guard
   that sees you coming detects you first and fights). The attacker blends in to the strike position and the view
   turns over 0.25 s (no snap); both are held, the attack plays (body and first-person arms), the victim reacts and dies
-  on the strike (1 s). Pickpocketing needs you behind it (crouched, beside it is enough: `CrouchedPickpocketMaxDot`)
+  on the strike (1 s). **From above**: falling onto an NPC that has not seen you (a jump off a roof, a drop from a
+  ledge), or standing on a ledge over one, `F` ("Takedown from above") drops you onto it: the victim 1.2 to 9 m below
+  (`AirTakedownMinDrop`, `AirTakedownMaxDrop`), within 2.5 m across while falling (`AirTakedownMaxHorizontal`) or 3.5 m
+  in front from a ledge (`AirTakedownLedgeReach`), with a clear way down; the attacker falls onto the strike spot behind
+  it (`AirTakedownDropSpeed`, 0.2 to 0.7 s), the strike lands with the body (a hard shake), no fall penalty
+  (`Juice_OnAirTakedown`). Pickpocketing needs you behind it (crouched, beside it is enough: `CrouchedPickpocketMaxDot`)
   and within `PickpocketReach` (2.2 m) of an NPC that is not looking at you.
 - **Health**: players 150, guards 100. A bullet or an arrow in the head always kills (`bHeadshotKills` in Project
   Settings → Hitmen; NPC shots excluded by `bHeadshotKillsFromNPCs`). Players heal back (30 per second) after 6 s

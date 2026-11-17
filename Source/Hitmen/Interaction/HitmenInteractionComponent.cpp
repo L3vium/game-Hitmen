@@ -115,6 +115,12 @@ void UHitmenInteractionComponent::UpdateFocusTarget()
 	// Stealth kill takes priority (a keycard carrier is pickpocketed first: the kill comes after).
 	if (const UHitmenMeleeComponent* Melee = Pawn->FindComponentByClass<UHitmenMeleeComponent>())
 	{
+		// Falling onto (or standing on a ledge over) an unaware NPC: takedown from above.
+		if (AActor* Below = Melee->FindAirTakedownTarget())
+		{
+			SetFocus(Below, HITMEN_TEXT("Hitmen.AirTakedown", "Takedown from above"));
+			return;
+		}
 		if (AActor* Victim = Melee->FindStealthKillTarget())
 		{
 			const AHitmenNPC* NPC = Cast<AHitmenNPC>(Victim);
@@ -236,7 +242,7 @@ bool UHitmenInteractionComponent::TryInteract()
 	}
 	if (UHitmenMeleeComponent* Melee = Pawn->FindComponentByClass<UHitmenMeleeComponent>())
 	{
-		if (Melee->TryStealthKill())
+		if (Melee->TryAirTakedown() || Melee->TryStealthKill())
 		{
 			return true;
 		}
