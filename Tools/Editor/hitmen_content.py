@@ -1479,11 +1479,12 @@ def build_weapons(mats):
     folder = path("Weapons", "Blueprints")
     hitscan = make_blueprint("BP_Weapon_Hitscan", folder, unreal.HitmenWeapon_Hitscan)
     projectile = make_blueprint("BP_Weapon_Projectile", folder, unreal.HitmenWeapon_Projectile)
+    creature = make_blueprint("BP_Weapon_Creature", folder, unreal.HitmenWeapon_Creature)
     melee = make_blueprint("BP_Weapon_Melee", folder, unreal.HitmenWeapon_Melee)
     shotgun = make_blueprint("BP_Weapon_Shotgun", folder, unreal.HitmenWeapon_Hitscan)
     set_props(cdo(shotgun), pellet_spread=6.0)
     pickup = make_blueprint("BP_WeaponPickup", path("Weapons", "Pickups"), unreal.HitmenWeaponPickup)
-    for bp in (hitscan, projectile, melee, shotgun, pickup):
+    for bp in (hitscan, projectile, creature, melee, shotgun, pickup):
         save(bp)
 
     # Explosions: 3D toon fire and smoke (Anime_Stylized_VFX), never the 2D flipbook sheets (they read as comic book).
@@ -1507,12 +1508,10 @@ def build_weapons(mats):
                             movement={"should_bounce": True, "bounciness": 0.4})
     blackhole = projectile_bp("BP_Projectile_BlackHole", unreal.HitmenProjectile_BlackHole, "sphere", (0.3, 0.3, 0.3), mi["MI_Dark"],
                               movement={"projectile_gravity_scale": 0.0})
-    # Goobyr gun: a slow lob bursting into hamsters (BP_Hamster) on impact.
-    hamster = make_blueprint("BP_Hamster", path("Characters"), unreal.HitmenHamster)
-    set_props(cdo(hamster), puff_fx=fx("Dust/OneShot/NS_Dust_Directional_Small_01_OS"))
-    save(hamster)
-    goobyr = projectile_bp("BP_Projectile_Goobyr", unreal.HitmenProjectile_Goobyr, "sphere", (0.18, 0.18, 0.18), mi["MI_Green"],
-                           explode_on_impact=True, explosion_damage=0.0, explosion_radius=0.0, hamster_class=hamster.generated_class(), hamster_count=5)
+    # Goobyr gun: fires the critter itself (BP_Goobyr), one per shot; it hunts, leaps on and clings to its prey.
+    goobyr = make_blueprint("BP_Goobyr", path("Characters", "Goobyr"), unreal.HitmenGoobyr)
+    set_props(cdo(goobyr), puff_fx=fx("Dust/OneShot/NS_Dust_Directional_Small_01_OS"))
+    save(goobyr)
     stone = projectile_bp("BP_Projectile_Stone", unreal.HitmenProjectile, "sphere", (0.08, 0.08, 0.08), mi["MI_Stone"],
                           impact_noise_radius=1600.0, impact_noise_type=unreal.HitmenNoiseType.DISTRACTION)
     dart = projectile_bp("BP_Projectile_SleepDart", unreal.HitmenProjectile, "cylinder", (0.02, 0.02, 0.2), mi["MI_Blue"],
@@ -1618,8 +1617,8 @@ def build_weapons(mats):
         "GrenadeLauncher": ("Grenade launcher", projectile, dict(fire_mode=A.SINGLE, rounds_per_minute=70.0, projectile_class=gen_class(grenade),
                             projectile_speed=2200.0, start_ammo=6, max_ammo=12, ammo_per_pickup=3, noise_radius=1000.0, impact_noise_radius=0.0, recoil_pitch=2.5,
                             static_mesh=gl_mesh, skeletal_mesh=gl_skel, **launcher_vis)),
-        "Goobyr": ("Goobyr gun", projectile, dict(fire_mode=A.SINGLE, rounds_per_minute=50.0, damage=0.0, projectile_class=gen_class(goobyr),
-                   projectile_speed=1600.0, start_ammo=4, max_ammo=8, ammo_per_pickup=2, noise_radius=400.0, impact_noise_radius=0.0, recoil_pitch=2.0,
+        "Goobyr": ("Goobyr gun", creature, dict(fire_mode=A.SINGLE, rounds_per_minute=120.0, damage=0.0, creature_class=gen_class(goobyr),
+                   creature_launch_lift=250.0, projectile_speed=1300.0, start_ammo=8, max_ammo=16, ammo_per_pickup=4, noise_radius=400.0, impact_noise_radius=0.0, recoil_pitch=2.0,
                    static_mesh=gl_mesh, skeletal_mesh=gl_skel, **launcher_vis)),
         "BlackHole": ("Black hole gun", projectile, dict(fire_mode=A.SINGLE, rounds_per_minute=20.0, projectile_class=gen_class(blackhole),
                       projectile_speed=1800.0, start_ammo=2, max_ammo=4, ammo_per_pickup=1, noise_radius=500.0, impact_noise_radius=0.0, recoil_pitch=2.0,

@@ -4,6 +4,7 @@
 #include "Core/HitmenText.h"
 #include "Data/HitmenSoundSet.h"
 #include "Characters/HitmenNPC.h"
+#include "Characters/HitmenGoobyr.h"
 #include "Interaction/HitmenInteractable.h"
 #include "Components/HitmenMeleeComponent.h"
 #include "Characters/HitmenCharacterBase.h"
@@ -101,6 +102,13 @@ void UHitmenInteractionComponent::UpdateFocusTarget()
 	if (const AHitmenCharacterBase* Self = Cast<AHitmenCharacterBase>(Pawn); Self && Self->IsDead())
 	{
 		SetFocus(nullptr, FText::GetEmpty());
+		return;
+	}
+
+	// A Goobyr hanging on you comes first: F tears it off.
+	if (AHitmenGoobyr* Goobyr = AHitmenGoobyr::FindClingingTo(Pawn))
+	{
+		SetFocus(Goobyr, IHitmenInteractable::Execute_GetInteractionText(Goobyr, Pawn));
 		return;
 	}
 
@@ -215,6 +223,11 @@ bool UHitmenInteractionComponent::TryInteract()
 	if (!Pawn)
 	{
 		return false;
+	}
+	if (AHitmenGoobyr* Goobyr = Cast<AHitmenGoobyr>(FocusedActor.Get()); Goobyr && IHitmenInteractable::Execute_CanInteract(Goobyr, Pawn))
+	{
+		Server_Interact(Goobyr);
+		return true;
 	}
 	if (const AHitmenNPC* NPC = Cast<AHitmenNPC>(FocusedActor.Get()); NPC && NPC->CanBePickpocketedBy(Pawn))
 	{

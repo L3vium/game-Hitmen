@@ -186,7 +186,8 @@ void UBTTask_HitmenShoot::TickTask(UBehaviorTreeComponent& OwnerComp, uint8* Nod
 		return;
 	}
 
-	const FVector AimPoint = Target->GetActorLocation() + FVector::UpVector * AimHeightOffset;
+	// People are aimed at the chest; small things (a Goobyr) at their middle.
+	const FVector AimPoint = TargetCharacter ? Target->GetActorLocation() + FVector::UpVector * AimHeightOffset : Target->GetActorLocation();
 	if (AHitmenNPC* NPC = Cast<AHitmenNPC>(Pawn))
 	{
 		// Out of shooting range: keep aiming (focus) without firing; the background branch walks closer.

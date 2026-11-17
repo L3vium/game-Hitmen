@@ -1,5 +1,5 @@
 // Hitmen — weapon families: hitscan (pistol, SMG, rifles, shotgun, minigun, sniper),
-// projectile (bow, rocket, grenade, black hole) and melee (sword)
+// projectile (bow, rocket, grenade, black hole), creature (Goobyr gun) and melee (sword)
 
 #pragma once
 
@@ -32,6 +32,16 @@ protected:
 	/** Minimum speed fraction at zero charge. */
 	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Weapon|Projectile", meta=(ClampMin="0", ClampMax="1"))
 	float MinChargeSpeed = 0.35f;
+};
+
+/** Fires the data's creature (the Goobyr gun's critter) itself, one per shot, on a lob at ProjectileSpeed. */
+UCLASS(Blueprintable)
+class HITMEN_API AHitmenWeapon_Creature : public AHitmenWeapon_Projectile
+{
+	GENERATED_BODY()
+
+protected:
+	virtual void FireServer(const FVector& Origin, const FVector& Direction, int32 Seed, float Charge, TArray<FVector>& OutImpacts) override;
 };
 
 /** Sphere sweep in front of the owner. */

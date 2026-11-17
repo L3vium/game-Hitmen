@@ -5,6 +5,29 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
 
 ## [Unreleased]
 
+### Added
+- Goobyr gun fires a Goobyr itself, one per shot (`AHitmenWeapon_Creature`, weapon data `CreatureClass`,
+  `CreatureLaunchLift`; `BP_Weapon_Creature`). The critter (`AHitmenGoobyr`, was `AHitmenHamster`; `BP_Goobyr` in
+  `Characters/Goobyr`) hops up ledges toward its prey, leaps on (`LeapRange`, `LeapArc`) and clings to a bone
+  (`ClingBones`) biting; guards shake it off (`NPCShakeOffTime`, `ShakeOffSpeed`, `StunTime`), players tear it off with
+  `F` ("Shake off"). Replicated state and cling spot; no Tick (timers). Juice hooks `Juice_OnLaunched`, `_OnLanded`,
+  `_OnLeap`, `_OnLatched`, `_OnBite`, `_OnShakenOff`, `_OnVanished`.
+- `Tools/Editor/hitmen_patch_0120.py` (steps goobyr, gym_armoury) and `Tools/Editor/hitmen_check_labels.py` (labels
+  printed on top of each other; `problems 0`).
+
+### Changed
+- Goobyr gun: 8 / 16 ammo, +4 per pickup, 120 rpm (one critter per shot instead of a canister of five).
+- NPCs aim small targets (a Goobyr) at their middle, not 40 cm above.
+
+### Removed
+- `AHitmenProjectile_Goobyr` / `BP_Projectile_Goobyr` (the canister: it still played the grenade's fire blast).
+
+### Fixed
+- The Goobyr's puff only plays when it goes, on every machine (it played at spawn too, and the unreliable multicast
+  sent right before `Destroy` could be lost on clients).
+- Gym armoury: the Sword and the Goobyr gun shared one pedestal and their labels overlapped; the Sword has its own
+  pedestal again.
+
 ## [0.11.0] - 2026-11-16
 
 ### Added

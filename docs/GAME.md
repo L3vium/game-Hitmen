@@ -387,7 +387,7 @@ sniper shows a scope overlay; zoom keeps the mouse feel (sensitivity follows the
 | Rocket launcher | Projectile | explosion breaks walls |
 | Grenade launcher | Projectile | bouncing, timed |
 | Black hole | Projectile | pulls pawns and physics to a point |
-| Goobyr gun | Projectile | a slow lob that bursts into 5 hamsters (`BP_Hamster`, basic shapes): they run to the nearest enemy of the shooter within 20 m and bite (12 every 0.6 s, 10 health, gone after 15 s); a bitten guard is alarmed where it stands; guards may shoot them |
+| Goobyr gun | Creature | fires a Goobyr itself, one per shot, on a lob (`AHitmenWeapon_Creature`, `CreatureClass` `BP_Goobyr`, 8 / 16, +4, 120 rpm). It lands and runs to the nearest enemy of the shooter within 20 m, hops up ledges toward it (`HopMinHeight`, `HopRange`), leaps on from 2.6 m (`LeapRange`) or hangs on at once when fired straight at someone, and clings to a bone (`ClingBones`: back, head, arms, thighs) biting (12 every 0.6 s); a guard shakes it off after 1.8-3.2 s (`NPCShakeOffTime`; it falls dazed for 1 s, then hunts again), a player tears it off with `F` ("Shake off", also a teammate's). 10 health, gone after 15 s; a bitten guard is alarmed where it stands and guards shoot it (aimed at its middle). Its only particle is the puff when it goes (`PuffFX`, every machine); `Juice_OnLaunched`, `_OnLanded`, `_OnLeap`, `_OnLatched`, `_OnBite`, `_OnShakenOff`, `_OnVanished` |
 
 ## 8. Abilities
 One **move** ability (`E`) and one **manipulation** ability (`A`) per loadout. C++ families:
