@@ -15,7 +15,14 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
 - `Tools/Editor/hitmen_patch_0120.py` (steps goobyr, gym_armoury) and `Tools/Editor/hitmen_check_labels.py` (labels
   printed on top of each other; `problems 0`).
 
+- Window vault through a low opening: a vault, climb-over or hang whose top has a lintel lower than a standing body
+  crouches on the way through and stands up past it (`bCrouchThroughLowOpenings`, `LowOpeningClearance` on the
+  movement component, `LowOpeningEyeMargin` on the player; `IsLowOpeningPass`). `HitmenTraverse` logs its plan.
+
 ### Changed
+- Head bob: walking forward or back bobs the view up and down only; strafing sways it left / right (and rolls) only;
+  a diagonal mixes both (the sway used to follow every step, so walking forward bobbed and swayed at once). The
+  first-person arms follow the same split.
 - Goobyr gun: 8 / 16 ammo, +4 per pickup, 120 rpm (one critter per shot instead of a canister of five).
 - NPCs aim small targets (a Goobyr) at their middle, not 40 cm above.
 
@@ -23,6 +30,8 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
 - `AHitmenProjectile_Goobyr` / `BP_Projectile_Goobyr` (the canister: it still played the grenade's fire blast).
 
 ### Fixed
+- Vaulting through a window put the head and the view into the wall above the opening (a standing body was moved
+  through it unswept); the body now goes through crouched, the view under the lintel.
 - The Goobyr's puff only plays when it goes, on every machine (it played at spawn too, and the unreliable multicast
   sent right before `Destroy` could be lost on clients).
 - Gym armoury: the Sword and the Goobyr gun shared one pedestal and their labels overlapped; the Sword has its own

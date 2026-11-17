@@ -65,6 +65,9 @@ struct FHitmenMantlePlan
 	FVector HangNormal = FVector::ZeroVector;
 	float HangLedgeZ = 0.f;
 	float HangEdgeDistance = 0.f;
+	/** A low opening (a window): the body passes crouched under its top (CeilingZ). */
+	bool bLowPass = false;
+	float CeilingZ = 0.f;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnHitmenTraversal, bool, bIsVault);
@@ -254,6 +257,15 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Hitmen|Movement|Mantle")
 	bool bAllowAirMantle = true;
 
+	/** A vault, climb-over or hang through an opening lower than a standing body (a window: lintel above the sill)
+	 *  crouches on the way through, under the top, and stands up past it when there is room. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Hitmen|Movement|Mantle")
+	bool bCrouchThroughLowOpenings = true;
+
+	/** Clearance kept above a low opening's sill while passing through it crouched (instead of MantleClearance). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Hitmen|Movement|Mantle", meta=(ClampMin="0", Units="cm", EditCondition="bCrouchThroughLowOpenings"))
+	float LowOpeningClearance = 6.f;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Hitmen|Movement|Mantle", meta=(ClampMin="0", Units="s"))
 	float MantleCooldown = 0.35f;
 
@@ -354,6 +366,13 @@ public:
 	UFUNCTION(BlueprintPure, Category="Hitmen|Movement")
 	bool IsHanging() const { return IsCustomMode(EHitmenCustomMovement::Hang); }
 
+	/** Passing crouched through a low opening (a window) right now. */
+	UFUNCTION(BlueprintPure, Category="Hitmen|Movement")
+	bool IsLowOpeningPass() const { return IsMantling() && bMantleLowPass; }
+
+	/** World height of the low opening's top (the lintel) while passing through it. */
+	float GetLowOpeningCeilingZ() const { return MantleCeilingZ; }
+
 	/** Hook end: climbs the ledge in front (Forward) if there is one. */
 	bool TryAutoMantle(const FVector& Forward);
 
@@ -424,6 +443,7 @@ public:
 	virtual bool IsMovingOnGround() const override;
 	virtual bool CanAttemptJump() const override;
 	virtual void UpdateCharacterStateBeforeMovement(float DeltaSeconds) override;
+	virtual bool CanCrouchInCurrentState() const override;
 	virtual void UpdateFromCompressedFlags(uint8 Flags) override;
 	virtual class FNetworkPredictionData_Client* GetPredictionData_Client() const override;
 	virtual void OnMovementModeChanged(EMovementMode PreviousMovementMode, uint8 PreviousCustomMode) override;
@@ -532,6 +552,10 @@ protected:
 	float LastMantleTime = -100.f;
 	/** The running mantle ends hanging (vault out of a window). */
 	bool bMantleEndsInHang = false;
+	/** The running mantle passes crouched through a low opening; the crouch wish to restore after it. */
+	bool bMantleLowPass = false;
+	bool bLowPassRestoreCrouch = false;
+	float MantleCeilingZ = 0.f;
 	FVector MantleHangNormal = FVector::ZeroVector;
 	FVector MantleHangFace = FVector::ZeroVector;
 	float MantleHangLedgeZ = 0.f;

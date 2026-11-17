@@ -275,6 +275,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Camera", meta=(ClampMin="1"))
 	float EyeHeightInterpSpeed = 11.f;
 
+	/** Through a window (crouched pass), the eye stays at least this far under the opening's top. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Camera", meta=(ClampMin="0", Units="cm"))
+	float LowOpeningEyeMargin = 12.f;
+
 	/** Recoil: how fast the view reaches the kick. */
 	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Camera|Recoil", meta=(ClampMin="1"))
 	float RecoilKickInterpSpeed = 28.f;
@@ -440,8 +444,8 @@ protected:
 	void UpdateDamageFeel(float DeltaSeconds);
 
 	// ---- Head bob (the camera; footsteps fall on the low point of each bob) ----
-	/** Bob height and sideways sway (cm) at walk; sprint and crouch scale it. The sway goes left on one step and
-	 *  right on the next; the view rolls with it. */
+	/** Walking forward (or back) the view bobs up and down (HeadBobHeight); strafing it sways left on one step and right
+	 *  on the next (HeadBobSide), rolling with it (HeadBobRoll); a diagonal mixes both. Sprint and crouch scale it. */
 	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Camera|HeadBob", meta=(ClampMin="0", Units="cm"))
 	float HeadBobHeight = 3.2f;
 

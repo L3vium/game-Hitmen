@@ -401,6 +401,11 @@ float AHitmenPlayerCharacter::GetTargetEyeHeight() const
 		{
 			return SlideViewHeight;
 		}
+		if (Movement->IsLowOpeningPass())
+		{
+			// Through a window: the crouched eye (kept under the lintel by UpdateEyeHeight).
+			return CrouchedViewHeight;
+		}
 		if (Movement->IsMantling())
 		{
 			// Dip in the middle of the pull-up, back up when landing; a low ledge is a quick step-up with a level view.
@@ -430,7 +435,14 @@ void AHitmenPlayerCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHal
 
 void AHitmenPlayerCharacter::UpdateEyeHeight(float DeltaSeconds)
 {
-	CurrentEyeHeight = FMath::FInterpTo(CurrentEyeHeight, GetTargetEyeHeight(), DeltaSeconds, EyeHeightInterpSpeed);
+	const UHitmenCharacterMovementComponent* Movement = GetHitmenMovement();
+	const bool bLowPass = Movement && Movement->IsLowOpeningPass();
+	CurrentEyeHeight = FMath::FInterpTo(CurrentEyeHeight, GetTargetEyeHeight(), DeltaSeconds, EyeHeightInterpSpeed * (bLowPass ? 2.f : 1.f));
+	if (bLowPass)
+	{
+		// Never into the wall above the opening.
+		CurrentEyeHeight = FMath::Min(CurrentEyeHeight, Movement->GetLowOpeningCeilingZ() - LowOpeningEyeMargin - GetActorLocation().Z);
+	}
 	ViewBounce = FMath::FInterpTo(ViewBounce, 0.f, DeltaSeconds, 7.f);
 	FirstPersonCamera->SetRelativeLocation(FVector(0.f, HeadBobOffset.Y, CurrentEyeHeight + HeadBobOffset.Z + ViewBounce));
 }
@@ -479,11 +491,16 @@ void AHitmenPlayerCharacter::UpdateHeadBob(float DeltaSeconds)
 	const float UserScale = Settings ? FMath::Clamp(Settings->HeadBobScale, 0.f, 2.f) : 1.f;
 	const float GaitScale = bSprint ? HeadBobSprintScale : (bCrouch ? HeadBobCrouchScale : 1.f);
 	const float Scale = UserScale * GaitScale * HeadBobAlpha * (bIsAiming ? 0.3f : 1.f);
-	// Vertical: low on each footfall, high mid-stride. Sideways: over the left foot, then the right (one cycle every
-	// two steps), with the view rolling along.
+	// Walking forward / back bobs (low on each footfall, high mid-stride); strafing sways over the left foot, then the
+	// right (one cycle every two steps) with the view rolling along. Each follows its share of the move, so walking
+	// straight ahead never sways and strafing never bobs.
+	const FVector LocalVelocity = FRotator(0.f, GetControlRotation().Yaw, 0.f).UnrotateVector(GetVelocity());
+	const float Planar = FMath::Max(FVector2D(LocalVelocity.X, LocalVelocity.Y).Size(), 1.f);
+	const float ForwardShare = FMath::Abs(LocalVelocity.X) / Planar;
+	const float SideShare = FMath::Abs(LocalVelocity.Y) / Planar;
 	const float Side = FMath::Sin(HeadBobPhase);
-	HeadBobOffset = FVector(0.f, Side * HeadBobSide * Scale, (FMath::Abs(FMath::Sin(HeadBobPhase)) - 0.5f) * HeadBobHeight * Scale);
-	HeadBobRollCurrent = Side * HeadBobRoll * Scale;
+	HeadBobOffset = FVector(0.f, Side * HeadBobSide * SideShare * Scale, (FMath::Abs(Side) - 0.5f) * HeadBobHeight * ForwardShare * Scale);
+	HeadBobRollCurrent = Side * HeadBobRoll * SideShare * Scale;
 }
 
 void AHitmenPlayerCharacter::UpdateViewFeel(float DeltaSeconds)
@@ -1009,7 +1026,12 @@ void AHitmenPlayerCharacter::UpdateFirstPersonArms(float DeltaSeconds)
 	const float Speed = GetVelocity().Size2D();
 	const bool bGrounded = Movement && Movement->IsMovingOnGround();
 	const float BobAlpha = HeadBobAlpha * FMath::Clamp(Speed / WalkSpeed, 0.f, 1.6f) * (bIsAiming ? 0.25f : 1.f);
-	const FVector Bob(0.f, FMath::Sin(HeadBobPhase) * ArmsBobAmount * BobAlpha, -FMath::Abs(FMath::Sin(HeadBobPhase)) * ArmsBobAmount * BobAlpha);
+	// Same split as the head: a sideways bob only when strafing, an up-and-down one walking forward / back.
+	const float MovePlanar = FMath::Max(FVector2D(LocalVelocity.X, LocalVelocity.Y).Size(), 1.f);
+	const float ArmsForwardShare = FMath::Abs(LocalVelocity.X) / MovePlanar;
+	const float ArmsSideShare = FMath::Abs(LocalVelocity.Y) / MovePlanar;
+	const FVector Bob(0.f, FMath::Sin(HeadBobPhase) * ArmsBobAmount * BobAlpha * ArmsSideShare,
+		-FMath::Abs(FMath::Sin(HeadBobPhase)) * ArmsBobAmount * BobAlpha * ArmsForwardShare);
 
 	// Sprinting with a weapon: lowered and tilted, still in view.
 	const bool bSprinting = Movement && Movement->IsSprinting() && bGrounded && Speed > WalkSpeed * 1.05f && !bIsAiming && Weapon;

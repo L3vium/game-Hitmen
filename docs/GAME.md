@@ -248,14 +248,16 @@ with tabs, one row per setting (label left, `< value >` or a slider right) and t
   | up to 250 cm, top at least 40 cm deep | climb onto it (a block wall: walk along its top) |
   | up to 250 cm, thinner wall | climb over |
   | window sill over a ledge | vault out onto the ledge (a landing just past the sill is tried first) |
+| any opening lower than you (a window: sill and lintel) | the vault, climb-over or hang goes through crouched, the view under the lintel (`bCrouchThroughLowOpenings`, `LowOpeningClearance`, `LowOpeningEyeMargin`); you stand up past it when there is room |
   | window sill over a drop | climb out and hang from the sill |
   | above 250 cm | out of reach (ladder, gutter, ability) |
 - The hint only shows on the ground. Space counts for 0.25 s after the press (late ledge grabs); jumping at a
   ladder grabs it at once. Ledges are probed at the centre and 25 cm to each side (a corner is caught), and in the air
   down to the feet. Fixtures (barrels, hack panels, turrets, cameras, mounted guns, distractions) carry the
   `HitmenNoTraversal` actor tag and are never climbed.
-- **First-person motion** (procedural, `FHitmenFPMotion` per weapon in its data asset): the camera bobs 3 cm and sways
-  2.4 cm left / right with every step (about two steps a second walking, three sprinting), rolls 0.7° with the sway,
+- **First-person motion** (procedural, `FHitmenFPMotion` per weapon in its data asset): walking forward or back the camera bobs 3 cm
+  with every step; strafing it sways 2.4 cm left / right instead, rolling 0.7° with it (a diagonal mixes both; walking
+  straight ahead never sways) (about two steps a second walking, three sprinting),
   lifts on a jump and dips on landing; your footstep plays on the low point of each bob (strength in Options). The arms
   sway with the mouse, lag when you walk and tilt when you strafe. A weapon coming into hand rises from below in about
   0.2 s; each shot kicks it back and up on a spring (per weapon); aiming sends it toward the centre at once on a stiff
