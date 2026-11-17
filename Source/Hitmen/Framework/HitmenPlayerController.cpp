@@ -1,6 +1,8 @@
 // Hitmen — player controller
 
 #include "Framework/HitmenPlayerController.h"
+#include "UI/HitmenMapFloorSubsystem.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/HitmenCoverComponent.h"
 #include "Core/HitmenText.h"
 #include "StatusEffects/HitmenStatusEffectComponent.h"
@@ -687,6 +689,14 @@ void AHitmenPlayerController::RefreshHUDViews()
 	if (!UI || !ViewPawn)
 	{
 		return;
+	}
+
+	// The map floor under your feet (the minimap follows it).
+	if (UHitmenMapFloorSubsystem* Floors = UHitmenMapFloorSubsystem::Get(this))
+	{
+		const ACharacter* Body = Cast<ACharacter>(ViewPawn);
+		const float HalfHeight = Body && Body->GetCapsuleComponent() ? Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.f;
+		UI->SetMapFloor(Floors->FindFloorAt(ViewPawn->GetActorLocation() - FVector(0.f, 0.f, HalfHeight)));
 	}
 
 	// Abilities (cooldowns tick down, so they are polled at the HUD refresh rate).

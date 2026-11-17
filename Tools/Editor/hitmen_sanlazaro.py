@@ -83,6 +83,13 @@ TUNNEL_PLAIN_X = 1000.0
 TUNNEL_H = 340.0
 SHAFT_HALF = 90.0
 
+# Walls you must not walk along (estate, bell tower, start shelters): thinner than the 40 cm a top needs to stand on.
+THIN_WALL = 30.0
+
+# The way up to the ridge (its vents into the cave): a service tower with a ladder at the estate's north edge, then a
+# railed catwalk onto the ridge plateau near the east vent. (x, tower y, tower foot z, catwalk end y, top z)
+RIDGE_ROUTE = (6550.0, 4900.0, 250.0, 6480.0, 2600.0)
+
 # Cave vents: shafts from the ridge down into chambers 0 and 2 (ladders), small ways in from above.
 CAVE_VENTS = [(300.0 - 200.0, 6400.0 + 450.0), (6400.0 + 150.0, 6900.0 + 400.0)]
 
@@ -413,7 +420,7 @@ def build_village(info):
     tx, ty = (xw + xe) / 2 - 150, -6800
     for (a, b, op) in (((tx - 400, ty - 400), (tx + 400, ty - 400), ()), ((tx - 400, ty + 400), (tx + 400, ty + 400), [(400, 110, 0, 230)]),
                        ((tx - 400, ty - 400), (tx - 400, ty + 400), ()), ((tx + 400, ty - 400), (tx + 400, ty + 400), [(400, 120, 300, 420)])):
-        wall(a, b, tz, 2200, 40, op, GRID_ALT, "Village/BellTower")
+        wall(a, b, tz, 2200, THIN_WALL, op, GRID_ALT, "Village/BellTower")
     box((tx, ty, tz + 2200), (840, 840, 30), GRID_ALT, folder="Village/BellTower")
     for (a, b) in (((tx - 400, ty - 400), (tx + 400, ty - 400)), ((tx - 400, ty + 400), (tx + 400, ty + 400)), ((tx - 400, ty - 400), (tx - 400, ty + 400)), ((tx + 400, ty - 400), (tx + 400, ty + 400))):
         wall(a, b, tz + 2215, 110, 30, (), GRID_ALT, "Village/BellTower")
@@ -545,10 +552,11 @@ def build_estate(holes, info):
     ex0, ex1, ey0, ey1 = ESTATE
     z = EZ
     estate_wall = GRID_ALT
-    wall((ex0, ey0), (ex0, ey1), z, 420, 50, [(GATE_Y - ey0, 900, 0, 420)], estate_wall, "Estate/Wall")
-    wall((ex1, ey0), (ex1, ey1), z, 420, 50, [(6500, 110, 0, 230)], estate_wall, "Estate/Wall")
-    wall((ex0, ey0), (ex1, ey0), z, 420, 50, [(4300, 110, 0, 230)], estate_wall, "Estate/Wall")
-    wall((ex0, ey1), (ex1, ey1), z, 420, 50, [(6000, 600, 0, 420)], estate_wall, "Estate/Wall")
+    # 30 cm: thinner than the 40 cm a top needs to stand on, so nobody walks along the wall tops (climb over only).
+    wall((ex0, ey0), (ex0, ey1), z, 420, THIN_WALL, [(GATE_Y - ey0, 900, 0, 420)], estate_wall, "Estate/Wall")
+    wall((ex1, ey0), (ex1, ey1), z, 420, THIN_WALL, [(6500, 110, 0, 230)], estate_wall, "Estate/Wall")
+    wall((ex0, ey0), (ex1, ey0), z, 420, THIN_WALL, [(4300, 110, 0, 230)], estate_wall, "Estate/Wall")
+    wall((ex0, ey1), (ex1, ey1), z, 420, THIN_WALL, [(6000, 600, 0, 420)], estate_wall, "Estate/Wall")
     spawn(bp("World/Interactables/Door/BP_Door"), (ex0 + 4300 - 55, ey0, z), folder="Estate/Wall")
     spawn(bp("World/Interactables/Door/BP_Door_Keycard1"), (ex1, ey0 + 6500 - 55, z), (0, 90, 0), folder="Estate/Wall")
     ladder((ex1 + 50, ey0 + 2500, z), 0, 420, gutter=True, folder="Estate/Wall")
@@ -854,6 +862,7 @@ def build_cave(holes, info):
                                                              load(path("Materials", "Master", "M_Hitmen_Terrain")), False)
     actor = spawn(unreal.StaticMeshActor, (rx0, ry0, 0), label="CaveRoof", folder="Cave")
     actor.static_mesh_component.set_static_mesh(mesh)
+    actor.tags = [unreal.Name("HitmenTerrain")]
     # The mouth: a rock lintel where the roof starts (its underside would show the void), boulders on both sides.
     a, b, hw = CAVE_LINKS[0]
     lintel_top = height(a[0], COVER_Y + 100, cave=False) + 60
@@ -929,6 +938,23 @@ def shaft_coping(x, y, ground_z, top, folder, material=None):
     out = h + 20 + c / 2
     for (dx, dy, sx, sy) in ((0, -out, 2 * (h + 20 + c), c), (0, out, 2 * (h + 20 + c), c), (-out, 0, c, 2 * (h + 20)), (out, 0, c, 2 * (h + 20))):
         box((x + dx, y + dy, zc), (sx, sy, sz), material, folder=folder)
+
+
+def build_ridge_route(folder="Cave/RidgeRoute"):
+    """The way up the ridge to its vents: a 3 x 3 m service tower with a ladder on its south face (from the estate's
+    north edge), and a 1.6 m catwalk with rails from its top north onto the ridge plateau, level with it."""
+    x, ty, foot, end_y, top = RIDGE_ROUTE
+    half = 150.0
+    box((x, ty, (foot + top) / 2), (2 * half, 2 * half, top - foot), GRID_DARK, folder=folder)
+    rung = ladder((x, ty - half - 2, foot + 50), -90, top - foot - 50 + 15, folder=folder)
+    start_y, length = ty + half, end_y - (ty + half)
+    box((x, start_y + length / 2, top - 10), (160, length, 20), mi("MI_Metal"), folder=folder)
+    for side in (-1, 1):
+        box((x + side * 75, start_y + length / 2, top + 50), (8, length, 100), mi("MI_Metal"), folder=folder)
+    # Two legs down to the slope (looks).
+    for leg_y in (start_y + length * 0.35, start_y + length * 0.7):
+        box((x, leg_y, top - 600), (30, 30, 1180), mi("MI_Metal"), folder=folder)
+    return rung
 
 
 def build_undercity(holes, info):
@@ -1107,7 +1133,7 @@ def build_gameplay(info):
     for (sx, sy, yaw) in starts:
         sz = gz(sx, sy)
         rad = math.radians(yaw)
-        box((sx + math.cos(rad) * 450, sy + math.sin(rad) * 450, sz + 150), (40, 900, 300), GRID_ALT, yaw, folder="Gameplay/Starts")
+        box((sx + math.cos(rad) * 450, sy + math.sin(rad) * 450, sz + 150), (THIN_WALL, 900, 300), GRID_ALT, yaw, folder="Gameplay/Starts")
     team_starts([(sx, sy, yaw) for (sx, sy, yaw) in starts])
     # team_starts() places at z 120: lift every start onto the ground.
     for a in L.EAS.get_all_level_actors():
@@ -1137,6 +1163,7 @@ def build():
     build_ravine(info)
     build_estate(holes, info)
     build_cave(holes, info)
+    build_ridge_route()
     build_undercity(holes, info)
     build_gameplay(info)
     build_grass(info)

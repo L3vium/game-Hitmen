@@ -19,6 +19,7 @@ public class HitmenEditor : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[] {
 			"UnrealEd",
 			"AIModule",
+			"NavigationSystem",
 			"AIGraph",
 			"BehaviorTreeEditor",
 			"AssetTools",

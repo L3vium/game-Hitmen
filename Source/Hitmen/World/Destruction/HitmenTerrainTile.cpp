@@ -3,6 +3,7 @@
 #include "World/Destruction/HitmenTerrainTile.h"
 #include "Hitmen.h"
 #include "Components/DynamicMeshComponent.h"
+#include "UDynamicMesh.h"
 #include "Components/StaticMeshComponent.h"
 #include "DynamicMesh/DynamicMesh3.h"
 #include "DynamicMesh/DynamicMeshAttributeSet.h"
@@ -36,23 +37,31 @@ bool AHitmenTerrainTile::IsPatch() const
 void AHitmenTerrainTile::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
-	// A generated patch shows (and blocks) in the editor too.
+	RefreshTile();
+}
+
+void AHitmenTerrainTile::RefreshTile()
+{
+	bDeformable = false;
 	if (IsPatch())
 	{
-		bDeformable = false;
+		// A generated patch shows (and blocks) in the editor too.
 		BuildGrid();
 		BuildDeformedMesh();
+		return;
 	}
+	// A heightfield tile draws and blocks with its own mesh until its first crater: no copy before that.
+	Deformed->GetDynamicMesh()->Reset();
+	Deformed->SetVisibility(false);
+	Deformed->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Ground->SetVisibility(true);
+	Ground->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 }
 
 void AHitmenTerrainTile::BeginPlay()
 {
 	Super::BeginPlay();
-	if (IsPatch() && !bDeformable)
-	{
-		BuildGrid();
-		BuildDeformedMesh();
-	}
+	RefreshTile();
 }
 
 bool AHitmenTerrainTile::OverlapsXY(const FVector& Point, float Radius) const

@@ -396,6 +396,10 @@ public:
 	void SetInteractionInfo(const FText& Info) { InteractionInfo = Info; }
 	const FText& GetInteractionInfo() const { return InteractionInfo; }
 
+	/** The map floor the local player is on (minimap, pause map). */
+	void SetMapFloor(int32 Floor) { MapFloor = Floor; }
+	int32 GetMapFloor() const { return MapFloor; }
+
 	/** Debug outside view on (cheat panel row). */
 	void SetOutsideView(bool bOn) { bOutsideViewOn = bOn; }
 	bool IsOutsideView() const { return bOutsideViewOn; }
@@ -471,6 +475,7 @@ private:
 	FText CornerHint;
 	bool bCoverMark = false;
 	bool bOutsideViewOn = false;
+	int32 MapFloor = 0;
 	TArray<FHitmenHUDStatusTimer> StatusTimers;
 
 	UPROPERTY(Transient)

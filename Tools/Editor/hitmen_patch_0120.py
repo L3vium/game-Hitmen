@@ -399,10 +399,103 @@ if wanted("terrain_ldtest"):
         tile.tags = list(actor.tags)
         tile.set_folder_path(actor.get_folder_path())
         tile.set_actor_label(actor.get_actor_label())
+        tile.refresh_tile()  # its own mesh draws and blocks (it was spawned without one)
         eas.destroy_actor(actor)
         done += 1
+    # Tiles converted before refresh_tile existed: back to their own mesh.
+    for tile in [a for a in eas.get_all_level_actors() if isinstance(a, unreal.HitmenTerrainTile)]:
+        tile.refresh_tile()
     les.save_current_level()
     log("terrain_ldtest:", done, "heightfield tiles are terrain tiles")
+
+def is_cube(actor):
+    if not isinstance(actor, unreal.StaticMeshActor):
+        return False
+    mesh = actor.static_mesh_component.get_editor_property("static_mesh")
+    return mesh is not None and mesh.get_name() == "Cube"
+
+
+if wanted("sanlazaro"):
+    # San Lazaro (hand-edited L_LDTest), the same as the builders now: thin walls, a taller maze, the ridge route, the
+    # village kiosk's doorway clear of its shaft rim.
+    import hitmen_sanlazaro
+    importlib.reload(hitmen_sanlazaro)
+    les, eas = editor_subsystems()
+    les.load_level("/Game/Hitmen/Maps/L_LDTest")
+    actors = eas.get_all_level_actors()
+    thinned = 0
+    raised = 0
+    for actor in actors:
+        folder = str(actor.get_folder_path())
+        if not is_cube(actor) or not any(folder.startswith(f) for f in ("Estate/Wall", "Village/BellTower", "Gameplay/Starts", "Estate/Maze")):
+            continue
+        scale = actor.get_actor_scale3d()
+        size = unreal.Vector(scale.x * 100, scale.y * 100, scale.z * 100)
+        thin_x = size.x <= size.y
+        thin = size.x if thin_x else size.y
+        if 34.0 <= thin <= 70.0:
+            if thin_x:
+                scale.x = hitmen_sanlazaro.THIN_WALL / 100.0
+            else:
+                scale.y = hitmen_sanlazaro.THIN_WALL / 100.0
+            thinned += 1
+        # The maze: out of reach of a jump and a grab.
+        if folder.startswith("Estate/Maze") and abs(size.z - 220.0) < 1.0:
+            loc = actor.get_actor_location()
+            actor.set_actor_location(unreal.Vector(loc.x, loc.y, loc.z + (350.0 - 220.0) / 2), False, False)
+            scale.z = 3.5
+            raised += 1
+        actor.set_actor_scale3d(scale)
+    # The kiosk's shaft rim stuck out under its doorway (too narrow to walk through): its north block stops at the rim.
+    for actor in actors:
+        if not is_cube(actor):
+            continue
+        origin, extent = actor.get_actor_bounds(False)
+        # The north coping block of the kiosk shaft, 320 cm long, still untrimmed.
+        if abs(origin.x + 4110) < 5 and abs(origin.y + 8205) < 5 and abs(extent.x - 160) < 5:
+            scale = actor.get_actor_scale3d()
+            scale.x *= 270.0 / 320.0
+            actor.set_actor_scale3d(scale)
+            loc = actor.get_actor_location()
+            actor.set_actor_location(unreal.Vector(loc.x - 25.0, loc.y, loc.z), False, False)
+            log("sanlazaro: kiosk rim trimmed")
+        # Its east block ended right behind the door: it stops 70 cm short so you can turn into the kiosk.
+        if abs(origin.x + 3975) < 5 and abs(origin.y + 8340) < 5 and abs(extent.y - 110) < 5:
+            scale = actor.get_actor_scale3d()
+            scale.y *= 150.0 / 220.0
+            actor.set_actor_scale3d(scale)
+            loc = actor.get_actor_location()
+            actor.set_actor_location(unreal.Vector(loc.x, loc.y - 35.0, loc.z), False, False)
+            log("sanlazaro: kiosk rim east block shortened")
+    # The ridge over the cave is ground too (footsteps, the spectator's floor, the map's underground floors).
+    for actor in actors:
+        if actor.get_actor_label() == "CaveRoof" and not actor.actor_has_tag("HitmenTerrain"):
+            actor.tags = [unreal.Name("HitmenTerrain")]
+            log("sanlazaro: cave roof tagged as ground")
+    if not any(str(a.get_folder_path()).startswith("Cave/RidgeRoute") for a in actors):
+        hitmen_sanlazaro.build_ridge_route()
+        log("sanlazaro: ridge route (tower, ladder, catwalk)")
+    les.save_current_level()
+    log("sanlazaro: thinned", thinned, "wall pieces, raised", raised, "maze pieces")
+
+if wanted("gym_walls"):
+    # The gym's low wall in front of the turret: 30 cm like every wall (climb over, never walk along it).
+    les, eas = editor_subsystems()
+    les.load_level("/Game/Hitmen/Maps/L_Gym")
+    thinned = 0
+    for actor in eas.get_all_level_actors():
+        if is_cube(actor) and str(actor.get_folder_path()).startswith("Gym/Fixtures"):
+            scale = actor.get_actor_scale3d()
+            if abs(scale.y * 100 - 40) < 1 and scale.x * 100 > 200 and abs(scale.z * 100 - 110) < 1:
+                scale.y = 0.3
+                actor.set_actor_scale3d(scale)
+                thinned += 1
+            elif abs(scale.x * 100 - 40) < 1 and scale.y * 100 > 200 and abs(scale.z * 100 - 110) < 1:
+                scale.x = 0.3
+                actor.set_actor_scale3d(scale)
+                thinned += 1
+    les.save_current_level()
+    log("gym_walls: thinned", thinned)
 
 for line in LOG:
     print(line)

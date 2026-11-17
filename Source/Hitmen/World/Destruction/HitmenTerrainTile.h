@@ -41,6 +41,10 @@ public:
 	UFUNCTION(BlueprintPure, Category="Hitmen|Terrain")
 	UStaticMeshComponent* GetGround() const { return Ground; }
 
+	/** Builds the patch again (no Ground mesh), or puts a heightfield tile back to its own mesh (after a mesh change). */
+	UFUNCTION(CallInEditor, BlueprintCallable, Category="Hitmen|Terrain")
+	void RefreshTile();
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Hitmen|Components")
 	TObjectPtr<UStaticMeshComponent> Ground;

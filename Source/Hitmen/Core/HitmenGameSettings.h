@@ -222,6 +222,18 @@ public:
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Maps")
 	bool bMinimapShowNPCs = true;
 
+	/** Map floors measured above the ground read it from a grid of this cell size (traced once per map). */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Maps", meta=(ClampMin="100", Units="cm"))
+	float MapTerrainGridCell = 200.f;
+
+	/** You are on an underground map floor (tunnels, caves) only with the ground at least this far above your feet. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Maps", meta=(ClampMin="0", Units="cm"))
+	float MapUndergroundCover = 150.f;
+
+	/** Markers and NPCs on another floor than the one shown are drawn this faint. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Maps", meta=(ClampMin="0", ClampMax="1"))
+	float MapOtherFloorOpacity = 0.3f;
+
 	/** Minimap: a vision cone in front of each NPC drawn, fading out toward its sight radius. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Maps", meta=(EditCondition="bMinimapShowNPCs"))
 	bool bMinimapShowVisionCones = false;

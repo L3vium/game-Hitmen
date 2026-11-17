@@ -1,6 +1,7 @@
 // Hitmen — match HUD
 
 #include "UI/HitmenHUDWidgets.h"
+#include "UI/HitmenMapFloorSubsystem.h"
 #include "Core/HitmenInterfaces.h"
 #include "Core/HitmenText.h"
 #include "Components/HitmenMapMarkerComponent.h"
@@ -316,15 +317,24 @@ void UHitmenMinimapWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	bHasMap = false;
+	FloorBrushes.Reset();
 	if (const UHitmenMapDefinition* Map = HitmenUI::FindCurrentMap(this))
 	{
 		MapBounds = Map->WorldBounds;
-		if (UTexture2D* Texture = Map->MapTexture.LoadSynchronous())
+		for (int32 Floor = 0; Floor < Map->GetFloorCount(); ++Floor)
 		{
-			MapBrush.SetResourceObject(Texture);
-			MapBrush.ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
-			MapBrush.DrawAs = ESlateBrushDrawType::Image;
-			bHasMap = true;
+			FSlateBrush& Brush = FloorBrushes.AddDefaulted_GetRef();
+			if (UTexture2D* Texture = Map->GetFloorTexture(Floor).LoadSynchronous())
+			{
+				Brush.SetResourceObject(Texture);
+				Brush.ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
+				Brush.DrawAs = ESlateBrushDrawType::Image;
+				bHasMap = true;
+			}
+		}
+		if (FloorBrushes.Num() > 0)
+		{
+			MapBrush = FloorBrushes[0];
 		}
 	}
 }
@@ -395,20 +405,29 @@ int32 UHitmenMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry&
 		const FVector2D ImageSize(WorldSize.Y * Scale, WorldSize.X * Scale);
 		const FVector2D PlayerInImage((Origin.Y - MapBounds.Min.Y) * Scale, (MapBounds.Max.X - Origin.X) * Scale);
 		const FVector2D TopLeft = Center - PlayerInImage;
+		const int32 ShownFloor = UIView ? FMath::Clamp(UIView->GetMapFloor(), 0, FMath::Max(0, FloorBrushes.Num() - 1)) : 0;
+		const FSlateBrush* FloorBrush = FloorBrushes.IsValidIndex(ShownFloor) && FloorBrushes[ShownFloor].GetResourceObject() ? &FloorBrushes[ShownFloor] : &MapBrush;
 		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 1,
 			AllottedGeometry.ToPaintGeometry(FVector2f(ImageSize), FSlateLayoutTransform(FVector2f(TopLeft))),
-			&MapBrush, ESlateDrawEffect::None, FLinearColor(1.f, 1.f, 1.f, 0.92f));
+			FloorBrush, ESlateDrawEffect::None, FLinearColor(1.f, 1.f, 1.f, 0.92f));
 	}
 
 	// NPCs (Project Settings -> Hitmen -> Maps): diamonds in their alert colour, grey when calm; cones under them.
 	const UHitmenGameSettings* MapSettings = UHitmenGameSettings::Get();
 	if (const UHitmenUIEventSubsystem* UI = MapSettings->bMinimapShowNPCs ? GetUIEvents() : nullptr)
 	{
+		UHitmenMapFloorSubsystem* Floors = FloorBrushes.Num() > 1 ? UHitmenMapFloorSubsystem::Get(this) : nullptr;
+		const int32 MyFloor = UI->GetMapFloor();
 		for (const FHitmenHUDAlertBlip& Blip : UI->GetAlertBlips())
 		{
 			bool bInside = false;
 			const FVector2D Point = ToMap(Blip.Location, bInside);
-			const FLinearColor Tint = HitmenUI::GetMapNPCColor(Blip.Color);
+			FLinearColor Tint = HitmenUI::GetMapNPCColor(Blip.Color);
+			// On another floor: faint.
+			if (Floors && Floors->FindFloorAt(Blip.Location - FVector(0.f, 0.f, 90.f)) != MyFloor)
+			{
+				Tint.A *= MapSettings->MapOtherFloorOpacity;
+			}
 			if (MapSettings->bMinimapShowVisionCones && !Blip.bIsCamera && Blip.SightRadius > 0.f)
 			{
 				HitmenUI::PaintVisionCone(OutDrawElements, LayerId + 2, AllottedGeometry, Point, Blip.SightRadius * Scale, Blip.Yaw,

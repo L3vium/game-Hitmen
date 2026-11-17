@@ -46,8 +46,17 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
   `Tools/Audio/hitmen_synth_sfx.py`); a destroyed vehicle blows up like an explosive (`DestroyedExplosionRadius`,
   `DestroyedExplosionDamage`, `DestroyedExplosionFX`, `DestroyedExplosionSound`).
 - Gym destruction yard behind the tank (dirt mound, a block wall, cover, crates, a fence).
+- Map floors: `DA_Map` -> `Floors` (`FHitmenMapFloor`: name, mode above the ground / absolute / underground, cut
+  height, depth, band, region, image) and `MapResolution`; `UHitmenContentTools::DetectMapFloors` (storeys from indoor
+  floors, underground levels from passages the navmesh reaches) / `BakeMapFloors` / `GenerateMapForEditorLevel`, LD
+  tab buttons **Detect floors + map** and **Generate map**; the minimap follows your floor, the pause map has floor
+  tabs and PageUp / PageDown (`UHitmenMapFloorSubsystem`, `MapTerrainGridCell`, `MapUndergroundCover`,
+  `MapOtherFloorOpacity`). San Lazaro bakes 7 floors (2 underground, ground, 4 up).
+- San Lazaro: the way up the ridge to its vents (`build_ridge_route`: a 23 m service tower with a ladder and a railed
+  catwalk onto the plateau).
+- `Tools/Editor/hitmen_check_walls.py`: no wall top you can stand on within reach (`problems 0`).
 - `Tools/Editor/hitmen_patch_0120.py` (steps goobyr, gym_armoury, cover, cover_gym, cover_ldtest, cover_rebuild, tank_sound, destruction,
-  destruction_gym, terrain_ldtest) and `Tools/Editor/hitmen_check_labels.py` (labels
+  destruction_gym, terrain_ldtest, sanlazaro, gym_walls) and `Tools/Editor/hitmen_check_labels.py` (labels
   printed on top of each other; `problems 0`).
 
 - Window vault through a low opening: a vault, climb-over or hang whose top has a lintel lower than a standing body
@@ -55,6 +64,9 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
   movement component, `LowOpeningEyeMargin` on the player; `IsLowOpeningPass`). `HitmenTraverse` logs its plan.
 
 ### Changed
+- Walls are 30 cm thick (estate, bell tower, start shelters, the gym's low wall): thinner than the 40 cm a top needs to
+  stand on, so they are climbed over, never walked along (`THIN_WALL`); the hedge maze is 30 cm thick and 3.5 m high
+  (out of reach of a jump and a grab: it stays a maze).
 - Guards take cover at cover slots first (`UBTTask_HitmenFindCover`: `SlotSearchRadius`, `SlotPathTests`,
   `MaxPathDetour`; a claimed slot is never shared; out of range they advance to a slot nearer their target), also when
   hiding from an unseen shooter; the crouched test height is 108 cm.
@@ -71,6 +83,13 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
 - `AHitmenProjectile_Goobyr` / `BP_Projectile_Goobyr` (the canister: it still played the grenade's fire blast).
 
 ### Fixed
+- San Lazaro: the village kiosk's keycard door was too narrow to walk through on the navmesh (its shaft rim stuck out
+  under the doorway); the rim's north block stops at the shaft.
+- Terrain tiles converted from the heightfield no longer keep a generated mound (`AHitmenTerrainTile::RefreshTile`).
+- Map bakes right after loading a level (the builders) missed the ground: its tile meshes were still compiling. The
+  bake waits for them (`PrepareTerrain`).
+- San Lazaro: the ridge over the cave (`CaveRoof`) is tagged `HitmenTerrain` like the rest of the ground (footsteps,
+  the spectator's floor, the maps).
 - Juice seen and heard on every machine: ability end (`Multicast_AbilityEnded`, `PlayEndedJuice`: jetpack, hook,
   multi-kill), ammo pickup, pickpocket (the sound too), body stowed, camera alarm (unreliable multicasts), turret
   hacked (reliable), minigun spin-up (`bSpinning`, skip owner), the dash's sound and streak for the others, the jump

@@ -31,7 +31,8 @@ viewport looks at, snapped to the grid set at the top (50 cm), in the outliner f
 - **Builder pieces**: the same pieces as the map builders (`hitmen_levels.py`: building, stairs, ladder, gutter, vent
   duct, tunnel, hedge maze), placed as plain actors.
 - **Checks**: **Rebuild navmesh** (save the map when it is done), **Check reach** and **Check doors** print to the Output
-  Log and must end with `problems 0`.
+  Log and must end with `problems 0`. `Tools/Editor/hitmen_check_walls.py` (no wall top you can stand on within reach:
+  walls are 30 cm, thinner than the 40 cm a top needs) and `hitmen_check_labels.py` must end with `problems 0` too.
 
 ## Destruction (walls, cover, props, craters)
 
@@ -145,8 +146,20 @@ mazes. After changing a layout, in the open editor:
    `hitmen_check_features.py` (every placeable at least once; San Lazaro) must end with `problems 0` / `missing 0`. Then the patrols, in PIE:
    `hitmen_check_patrols.py` twice about 15 s apart (every Patrol guard has a route of two points or more, or follows a
    group leader, and walks) must end with `problems 0`.
-4. Minimap and pause map: `hitmen_levels.bake_map_textures()` writes `/Game/Hitmen/UI/Maps/T_Map_<Name>`. On hills the
-   cut that opens the roofs follows the terrain under each point (tiles tagged `HitmenTerrain`).
+4. Minimap and pause map: bake the navmesh first, then in the LD tab **Detect floors + map** proposes the map's floors
+   from the open level and bakes one image per floor, `/Game/Hitmen/UI/Maps/T_Map_<Name>_F<i>` (also
+   `hitmen_levels.bake_map_textures(True)`). It samples the level every 2 m: indoor floors (a person fits at least
+   crouched, a built ceiling above) measured above the ground give the storeys (**Ground**, **Floor N**: the densest
+   heights 2.5 m apart covering 200 m2 or more); passages 2 m or more under the ground (tunnels, basements, caves) give
+   **Underground N** floors (world heights, with a **Region**), kept only where the navmesh leads from a player start
+   or a gameplay actor (a door, a ladder, a pickup), so slabs a builder left inside the rock stay off the map. Underground
+   images draw the passages light and the rock dark. Arguments of `DetectMapFloors`: `SampleSpacing`, `MinStoreyGap`,
+   `MinStoreyArea`. If a floor shows the wrong rooms or switches too early, open `DA_Map_<Name>` -> **Floors** and
+   adjust: **Cut Height** (where the map cuts through, walls crossing it are drawn as walls), **Floor Depth** (how far
+   under the cut its floors go; the storey below shows faint), **Band Min / Max** (your feet between them: you are on
+   that floor; underground floors also need the ground `MapUndergroundCover` above you), **Region**, **Mode**, **Name**;
+   then **Generate map** bakes them again as they are. **Map Resolution** sets the image size. On hills the cut follows
+   the ground under each point: every ground mesh is tagged `HitmenTerrain` (the tiles, and the ridge over the cave).
 5. Create Room thumbnail: `hitmen_map_shots.py` → `capture('<Name>'); finish(['<Name>'])` renders the camera set
    in its `VIEWS` table and assigns `/Game/Hitmen/UI/MapShots/T_MapShot_<Name>`.
 

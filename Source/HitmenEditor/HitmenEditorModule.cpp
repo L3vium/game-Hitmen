@@ -4,6 +4,7 @@
 #include "Modules/ModuleManager.h"
 #include "Framework/Docking/TabManager.h"
 #include "HitmenLDTools.h"
+#include "HitmenContentTools.h"
 #include "World/Cover/HitmenCoverBarrier.h"
 #include "Hitmen.h"
 #include "Styling/AppStyle.h"
@@ -135,6 +136,10 @@ namespace HitmenLDPanel
 			{ LOCTEXT("Bake", "Bake selected"), LOCTEXT("BakeTip", "Turns the selected LD structures into plain static mesh actors (fixtures stay)."), [] { UHitmenLDTools::BakeSelected(); } },
 			{ LOCTEXT("Nav", "Rebuild navmesh"), LOCTEXT("NavTip", "Rebuilds the navmesh of the open map (save the map when it is done)."), [] { UHitmenLDTools::RebuildNavigation(); } },
 			{ LOCTEXT("CheckReach", "Check reach"), LOCTEXT("CheckTip", "hitmen_check_reach.py: every door walkable, every loot / NPC / retrieval point reachable (Output Log)."), [] { UHitmenLDTools::RunToolScript(TEXT("hitmen_check_reach.py")); } },
+			{ LOCTEXT("MapFloors", "Detect floors + map"), LOCTEXT("MapFloorsTip", "Proposes the map's floors from the open level (DA_Map Floors) and bakes every floor image of the minimap / pause map. Adjust the floors in the DA_Map, then Generate map."),
+				[] { UHitmenContentTools::GenerateMapForEditorLevel(true); } },
+			{ LOCTEXT("MapGenerate", "Generate map"), LOCTEXT("MapGenerateTip", "Bakes every floor image of the open level's map with its current floors (after adjusting them in the DA_Map)."),
+				[] { UHitmenContentTools::GenerateMapForEditorLevel(false); } },
 			{ LOCTEXT("Doors", "Check doors"), LOCTEXT("DoorsTip", "hitmen_check_doors.py: every door fills its opening (Output Log)."), [] { UHitmenLDTools::RunToolScript(TEXT("hitmen_check_doors.py")); } },
 		};
 
