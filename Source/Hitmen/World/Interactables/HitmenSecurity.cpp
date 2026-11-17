@@ -332,6 +332,11 @@ void AHitmenSecurityCamera::RaiseAlarm(APawn* Intruder)
 	{
 		AI->CallReinforcements(this, Intruder->GetActorLocation(), Intruder);
 	}
+	Multicast_Alarm(Intruder);
+}
+
+void AHitmenSecurityCamera::Multicast_Alarm_Implementation(AActor* Intruder)
+{
 	Juice_OnAlarm(Intruder);
 }
 
@@ -690,6 +695,11 @@ void AHitmenTurret::Hack(AActor* Hacker)
 	HackedBy = Hacker;
 	TeamId = UHitmenTeamLibrary::GetTeamId(Hacker);
 	CurrentTarget = nullptr;
+	Multicast_Hacked();
+}
+
+void AHitmenTurret::Multicast_Hacked_Implementation()
+{
 	Juice_OnHacked();
 }
 

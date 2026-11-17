@@ -199,9 +199,15 @@ void AHitmenGameState::OnRep_Lobby()
 	NotifyLobbyChanged();
 }
 
+void AHitmenGameState::Multicast_CharacterKilled_Implementation(AHitmenCharacterBase* Victim, AActor* Killer, bool bHeadshot)
+{
+	Juice_OnCharacterKilled(Victim, Killer, bHeadshot);
+}
+
 void AHitmenGameState::OnRep_MatchPhase()
 {
 	OnMatchPhaseChanged.Broadcast(MatchPhase);
+	Juice_OnMatchPhaseChanged(MatchPhase);
 	const EHitmenMatchPhase Phase = MatchPhase;
 	ForEachLocalUI([Phase](UHitmenUIEventSubsystem& UI) { UI.BroadcastPhase(Phase); });
 }

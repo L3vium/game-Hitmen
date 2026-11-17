@@ -165,6 +165,8 @@ public:
 	UHitmenAbility_Dash();
 	virtual void LocalPress(const FVector& AimOrigin, const FVector& AimDirection) override;
 	virtual EHitmenKeyLabel GetHUDKey() const override { return EHitmenKeyLabel::Sprint; }
+	/** Everyone else sees and hears the burst the dasher played predicted. */
+	virtual void PlayActivatedFX(const FVector& Location) const override;
 
 protected:
 	/** The burst itself (speed, duration, exit speed, air dash) is on the movement component (Hitmen|Movement|Dash):

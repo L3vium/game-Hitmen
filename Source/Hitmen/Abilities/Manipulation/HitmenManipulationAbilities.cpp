@@ -347,7 +347,7 @@ void UHitmenAbility_MultiKill::ClearMarks()
 		}
 	}
 	MarkedTargets.Reset();
-	Juice_OnEnded();
+	PlayEndedJuice();
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -103,6 +103,20 @@ void AHitmenWeaponBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AHitmenWeaponBase, OwnerPawn);
 	DOREPLIFETIME(AHitmenWeaponBase, WeaponState);
 	DOREPLIFETIME(AHitmenWeaponBase, bHovering);
+	DOREPLIFETIME_CONDITION(AHitmenWeaponBase, bSpinning, COND_SkipOwner);
+}
+
+void AHitmenWeaponBase::SetSpinning(bool bNewSpinning)
+{
+	if (HasAuthority() && bSpinning != bNewSpinning)
+	{
+		bSpinning = bNewSpinning;
+	}
+}
+
+void AHitmenWeaponBase::OnRep_Spinning()
+{
+	Juice_OnSpinUp(bSpinning);
 }
 
 void AHitmenWeaponBase::BeginPlay()
@@ -934,6 +948,7 @@ void AHitmenWeaponBase::StartFire()
 		SpinStartTime = Now - Kept * WeaponData->SpinUpTime;
 		bSpunUp = true;
 		Juice_OnSpinUp(true);
+		SetSpinning(true);
 	}
 
 	BurstRemaining = WeaponData->FireMode == EHitmenFireMode::Burst ? WeaponData->BurstCount : 0;
@@ -961,6 +976,7 @@ void AHitmenWeaponBase::StopFire()
 		SpinStartTime = SpinReleaseTime - Alpha * (WeaponData ? WeaponData->SpinUpTime : 0.f);
 		bSpunUp = false;
 		Juice_OnSpinUp(false);
+		SetSpinning(false);
 	}
 }
 

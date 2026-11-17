@@ -87,6 +87,33 @@ Every C++ gameplay class exposes `BlueprintImplementableEvent`s named `Juice_On<
 (e.g. `Juice_OnFired`, `Juice_OnHit`, `Juice_OnAlertChanged`). They are cosmetic only: never
 put gameplay logic in them. They run on every machine that sees the event.
 
+**How a hook reaches every machine** (the server decides, every machine shows):
+1. **Replicated state + OnRep** for anything that lasts or a late joiner must see (a weapon equipped, a camera
+   broken, a Goobyr clinging or gone): the server sets the property and calls the OnRep itself (the host is a
+   player too); the OnRep plays the juice.
+2. **NetMulticast** for a moment (a shot, an impact, an alarm, a pickpocket, an ammo pickup): `Unreliable` for pure
+   feedback, `Reliable` when it must not be lost (a takedown, a hack). Name `Multicast_<Event>`; it calls
+   `Juice_On<Event>`. Never `Destroy()` right after an unreliable multicast: set a state and a short life span.
+3. **Predicted** actions (a dash, a punch, a jump pad) play at once on the owning client; the server's multicast
+   (or OnRep, `COND_SkipOwner`) plays them for everyone else and skips the machine that already did.
+4. **Never from a game mode alone**: it only exists on the server. Match juice is on the game state
+   (`Juice_OnMatchPhaseChanged`, `Juice_OnCharacterKilled`, in `BP_GameState`).
+5. **Local by design** (only the player concerned): aim, sightroom, hit confirmation, damage taken, ability failed,
+   aim preview, the death camera, the outside view. Say so in the hook's comment.
+
+| Hook | Path |
+|---|---|
+| Weapon fire / impacts | predicted on the shooter, unreliable multicast for the others |
+| Equip / drop, minigun spin | `ApplyWeaponState` (OnRep), `bSpinning` (`COND_SkipOwner`) |
+| Projectile impact / blast, black hole | reliable multicast |
+| Takedown, takedown from above | reliable multicast |
+| Ability activated / ended | `Multicast_AbilityActivated` / `Multicast_AbilityEnded` |
+| Ammo pickup, pickpocket, body stowed, camera alarm | unreliable multicast |
+| Turret hacked | reliable multicast |
+| Jump pad | both overlaps locally, multicast for the others |
+| Goobyr | replicated state and cling spot |
+| Match phase, kills | game state OnRep / multicast |
+
 ## C++ style
 - Unreal coding standard; header comment `// Hitmen — <one-line purpose>`.
 - `UPROPERTY(EditDefaultsOnly/EditAnywhere, BlueprintReadOnly, Category="Hitmen|<Area>")` for

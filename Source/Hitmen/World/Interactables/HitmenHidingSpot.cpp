@@ -143,8 +143,13 @@ bool AHitmenHidingSpot::StowCarriedBody(AActor* Carrier)
 	Body->SetStowedIn(this, Bodies.Num());
 	Bodies.Add(Body);
 	Multicast_OpenCycle();
-	Juice_OnBodyStowed(Bodies.Num());
+	Multicast_BodyStowed(Bodies.Num());
 	return true;
+}
+
+void AHitmenHidingSpot::Multicast_BodyStowed_Implementation(int32 Count)
+{
+	Juice_OnBodyStowed(Count);
 }
 
 void AHitmenHidingSpot::OnInteracted(AActor* Interactor)

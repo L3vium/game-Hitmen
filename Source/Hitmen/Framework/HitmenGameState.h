@@ -183,6 +183,21 @@ protected:
 
 	UFUNCTION() void OnRep_Lobby();
 	UFUNCTION() void OnRep_MatchPhase();
+
+public:
+	/** Every machine (BP_GameState): the match phase changed (lobby, intro, playing, ended...). */
+	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
+	void Juice_OnMatchPhaseChanged(EHitmenMatchPhase NewPhase);
+
+	/** Every machine (BP_GameState): someone died (kill feed sounds, stings). */
+	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
+	void Juice_OnCharacterKilled(AHitmenCharacterBase* Victim, AActor* Killer, bool bHeadshot);
+
+	/** Server: Juice_OnCharacterKilled on every machine. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_CharacterKilled(AHitmenCharacterBase* Victim, AActor* Killer, bool bHeadshot);
+
+protected:
 	UFUNCTION() void OnRep_VIP();
 	UFUNCTION() void OnRep_RetrievalPoints();
 	UFUNCTION() void OnRep_Sonar();

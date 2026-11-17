@@ -54,6 +54,11 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
 - `AHitmenProjectile_Goobyr` / `BP_Projectile_Goobyr` (the canister: it still played the grenade's fire blast).
 
 ### Fixed
+- Juice seen and heard on every machine: ability end (`Multicast_AbilityEnded`, `PlayEndedJuice`: jetpack, hook,
+  multi-kill), ammo pickup, pickpocket (the sound too), body stowed, camera alarm (unreliable multicasts), turret
+  hacked (reliable), minigun spin-up (`bSpinning`, skip owner), the dash's sound and streak for the others, the jump
+  pad for the others; match juice moves to the game state (`Juice_OnMatchPhaseChanged`, `Juice_OnCharacterKilled`
+  via `Multicast_CharacterKilled`) since the game mode only exists on the server. The rule is in Conventions.md.
 - Vaulting through a window put the head and the view into the wall above the opening (a standing body was moved
   through it unswept); the body now goes through crouched, the view under the lintel.
 - The Goobyr's puff only plays when it goes, on every machine (it played at spawn too, and the unreliable multicast

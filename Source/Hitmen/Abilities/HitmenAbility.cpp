@@ -173,6 +173,19 @@ void UHitmenAbility::NotifyFailed(const FText& Reason) const
 	}
 }
 
+void UHitmenAbility::PlayEndedJuice()
+{
+	const AActor* Owner = OwnerComponent ? OwnerComponent->GetOwner() : nullptr;
+	if (Owner && Owner->HasAuthority())
+	{
+		OwnerComponent->Multicast_AbilityEnded(this);
+	}
+	else
+	{
+		Juice_OnEnded();
+	}
+}
+
 void UHitmenAbility::PlayActivatedJuice(const FVector& Location) const
 {
 	if (OwnerComponent)

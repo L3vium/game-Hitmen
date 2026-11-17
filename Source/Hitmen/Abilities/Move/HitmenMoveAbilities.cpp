@@ -260,7 +260,7 @@ bool UHitmenAbility_Jetpack::Activate(const FVector& AimOrigin, const FVector& A
 
 void UHitmenAbility_Jetpack::Release(const FVector& AimOrigin, const FVector& AimDirection)
 {
-	Juice_OnEnded();
+	PlayEndedJuice();
 }
 
 void UHitmenAbility_Jetpack::TickAbility(float DeltaTime)
@@ -275,7 +275,7 @@ void UHitmenAbility_Jetpack::TickAbility(float DeltaTime)
 	const bool bNowThrusting = Movement->IsJetpackThrusting();
 	if (bWasThrusting && !bNowThrusting && Movement->WantsJetpackThrust() && Fuel <= 0.f)
 	{
-		Juice_OnEnded(); // Ran dry while held.
+		PlayEndedJuice(); // Ran dry while held.
 	}
 	bWasThrusting = bNowThrusting;
 	// Replicated to everyone for the smoke; the listen-server host shows it for remote players itself.
@@ -331,6 +331,22 @@ void UHitmenAbility_Dash::LocalPress(const FVector& AimOrigin, const FVector& Ai
 	{
 		Player->AddFOVKick(FOVKick, Movement->DashDuration + 0.25f);
 		Player->AddCameraShake(ViewShake, 0.15f);
+	}
+	UHitmenSoundLibrary::PlayHitmenSoundAt(Character, EHitmenSound::Dash, Character->GetActorLocation());
+	if (TrailFX)
+	{
+		UNiagaraFunctionLibrary::SpawnSystemAttached(TrailFX, Character->GetRootComponent(), NAME_None, FVector::ZeroVector, FRotator::ZeroRotator,
+			EAttachLocation::KeepRelativeOffset, true);
+	}
+}
+
+void UHitmenAbility_Dash::PlayActivatedFX(const FVector& Location) const
+{
+	Super::PlayActivatedFX(Location);
+	AHitmenCharacterBase* Character = GetOwnerCharacter();
+	if (!Character || Character->IsLocallyControlled() || Character->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
 	}
 	UHitmenSoundLibrary::PlayHitmenSoundAt(Character, EHitmenSound::Dash, Character->GetActorLocation());
 	if (TrailFX)
@@ -431,7 +447,7 @@ void UHitmenAbility_Hook::Pull(float DeltaTime)
 		if (Character->HasAuthority())
 		{
 			bHooked = false;
-			Juice_OnEnded();
+			PlayEndedJuice();
 		}
 		return;
 	}

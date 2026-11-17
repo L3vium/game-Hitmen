@@ -237,6 +237,11 @@ void UHitmenInventoryComponent::FillSlot(int32 SlotIndex, UHitmenWeaponData* Wea
 	OnRep_Slots();
 }
 
+void UHitmenInventoryComponent::Multicast_AmmoPickedUp_Implementation(UHitmenWeaponData* Weapon, int32 Amount)
+{
+	Juice_OnAmmoPickedUp(Weapon, Amount);
+}
+
 bool UHitmenInventoryComponent::TryAddAmmo(UHitmenWeaponData* Weapon, int32 Amount)
 {
 	if (!GetOwner()->HasAuthority() || !Weapon)
@@ -251,7 +256,7 @@ bool UHitmenInventoryComponent::TryAddAmmo(UHitmenWeaponData* Weapon, int32 Amou
 			{
 				Slot.Ammo = FMath::Clamp(Slot.Ammo + Amount, 0, Weapon->MaxAmmo);
 			}
-			Juice_OnAmmoPickedUp(Weapon, Amount);
+			Multicast_AmmoPickedUp(Weapon, Amount);
 			OnRep_Slots();
 			return true;
 		}

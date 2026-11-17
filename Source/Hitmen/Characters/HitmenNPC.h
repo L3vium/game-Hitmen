@@ -304,6 +304,9 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
 	void Juice_OnPickpocketed(AActor* Thief);
 
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_Pickpocketed(AActor* Thief);
+
 	TWeakObjectPtr<class AHitmenGuardGroup> GuardGroup;
 
 	UPROPERTY(EditDefaultsOnly, Category="Hitmen|NPC")

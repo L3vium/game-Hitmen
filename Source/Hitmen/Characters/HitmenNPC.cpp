@@ -433,6 +433,12 @@ FText AHitmenNPC::GetInteractionText_Implementation(AActor* Interactor) const
 	return Super::GetInteractionText_Implementation(Interactor);
 }
 
+void AHitmenNPC::Multicast_Pickpocketed_Implementation(AActor* Thief)
+{
+	UHitmenSoundLibrary::PlayHitmenSoundAt(this, EHitmenSound::Pickpocket, GetActorLocation());
+	Juice_OnPickpocketed(Thief);
+}
+
 void AHitmenNPC::Interact_Implementation(AActor* Interactor)
 {
 	if (!HasAuthority())
@@ -462,8 +468,7 @@ void AHitmenNPC::Interact_Implementation(AActor* Interactor)
 			{
 				Thief->PlayAnimSetMontage(EHitmenAnimMontage::Pickpocket);
 			}
-			UHitmenSoundLibrary::PlayHitmenSoundAt(this, EHitmenSound::Pickpocket, GetActorLocation());
-			Juice_OnPickpocketed(Interactor);
+			Multicast_Pickpocketed(Interactor);
 		}
 		return;
 	}

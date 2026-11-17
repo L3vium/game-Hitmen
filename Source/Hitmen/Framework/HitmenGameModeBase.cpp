@@ -109,6 +109,11 @@ void AHitmenGameModeBase::OnCharacterKilled(AHitmenCharacterBase* Victim, AContr
 		}
 	}
 	Juice_OnCharacterKilled(Victim, Killer, bHeadshot);
+	// The game mode only exists on the server: the juice everyone sees and hears goes through the game state.
+	if (AHitmenGameState* GS = GetGameState<AHitmenGameState>())
+	{
+		GS->Multicast_CharacterKilled(Victim, Killer ? Killer->GetPawn() : DamageCauser, bHeadshot);
+	}
 }
 
 void AHitmenGameModeBase::EnsurePlayerName(AHitmenPlayerState* PlayerState) const

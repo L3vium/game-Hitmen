@@ -471,6 +471,14 @@ void UHitmenAbilityComponent::Multicast_AbilityActivated_Implementation(UHitmenA
 	}
 }
 
+void UHitmenAbilityComponent::Multicast_AbilityEnded_Implementation(UHitmenAbility* Ability)
+{
+	if (Ability)
+	{
+		Ability->Juice_OnEnded();
+	}
+}
+
 void UHitmenAbilityComponent::Client_AbilityFailed_Implementation(UHitmenAbility* Ability, const FText& Reason)
 {
 	if (Ability)
