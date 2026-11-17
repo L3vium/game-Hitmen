@@ -2,6 +2,21 @@
 
 Short recipes for the team: where things live and how to change them without touching code.
 
+## Builds and releases
+
+Builds are never committed (`Builds/` is ignored: GitHub's free LFS storage is 10 GB and old builds filled it).
+- **`BuildGame.bat`** (repo root, double-click): Shipping → `Builds/Windows`, Development (cheats) →
+  `Builds/Windows Dev`, version from `Config/DefaultGame.ini` (`ProjectVersion`); zips Shipping to
+  `Builds/Hitmen-<ver>-Windows.zip` (without its `Saved` folder); keeps the symbols (`Builds/_Symbols/<ver>`, for
+  `Tools/Debug/hitmen_crash_report.py`) of the last 3 versions. Needs **Unreal Engine 5.7** (Epic launcher) and
+  **Visual Studio 2022** with "Game development with C++"; works with the editor open. `-Config Shipping|Dev` builds one.
+- **`Tools/Packaging/publish_release.ps1`**: GitHub release `v<ver>` with that zip and the version's CHANGELOG section,
+  then deletes the older releases and their tags (only the latest build stays online; release files are not LFS).
+  Needs the GitHub CLI (`winget install GitHub.cli`, then `gh auth login` once).
+- **`GetLatestBuild.bat`** (repo root): downloads the latest release into `Builds/Windows` (keeps its `Saved` folder).
+  No Unreal, no login (the repository is public).
+- The Development build stays on the machine that built it.
+
 ## Level design (Hitmen LD tab, structures, PCG)
 
 Open **Window -> Hitmen LD** (or the Hitmen LD button on the level toolbar). Every button places at the point the

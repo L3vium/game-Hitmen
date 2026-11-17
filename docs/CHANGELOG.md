@@ -63,7 +63,14 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
   crouches on the way through and stands up past it (`bCrouchThroughLowOpenings`, `LowOpeningClearance` on the
   movement component, `LowOpeningEyeMargin` on the player; `IsLowOpeningPass`). `HitmenTraverse` logs its plan.
 
+- `BuildGame.bat` (double-click: both player builds, the Shipping zip for the release, the last 3 symbol folders),
+  `Tools/Packaging/publish_release.ps1` (GitHub release of the Shipping build; older releases removed) and
+  `GetLatestBuild.bat` (downloads the latest release; no Unreal, no login).
+
 ### Changed
+- Builds are no longer committed (`Builds/` is ignored): the Shipping build is a GitHub release, the Development
+  build stays local. The repository history no longer holds old builds nor the Unity-era binaries (Git LFS from
+  29.8 GB to about 2 GB).
 - Walls are 30 cm thick (estate, bell tower, start shelters, the gym's low wall): thinner than the 40 cm a top needs to
   stand on, so they are climbed over, never walked along (`THIN_WALL`); the hedge maze is 30 cm thick and 3.5 m high
   (out of reach of a jump and a grab: it stays a maze).
