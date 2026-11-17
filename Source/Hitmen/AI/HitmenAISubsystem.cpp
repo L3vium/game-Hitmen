@@ -619,6 +619,17 @@ bool UHitmenAISubsystem::CanObserverSee(const APawn* Observer, const AActor* Tar
 		{
 			return false;
 		}
+		// Up and down: an NPC sees far less above its eye line than around it (unless it is fighting that target).
+		if (const AHitmenAIController* Brain = Cast<AHitmenAIController>(Observer->GetController()))
+		{
+			float MaxUp, MaxDown;
+			Brain->GetSightElevationLimits(Target, MaxUp, MaxDown);
+			const float Elevation = FMath::RadiansToDegrees(FMath::Atan2(ToTarget.Z, ToTarget.Size2D()));
+			if (Elevation > MaxUp || -Elevation > MaxDown)
+			{
+				return false;
+			}
+		}
 	}
 	// Smoke between, blackout at either end.
 	if (IsSightBlocked(Eye, Point) || IsLocationDark(Point) || IsLocationDark(Eye))

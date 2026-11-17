@@ -89,12 +89,13 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Hitmen|Anim|Procedural")
 	bool bProceduralCrouch = true;
 
-	/** Crouched: the pelvis drops this much (cm) and the spine leans forward (deg); the feet stay planted. */
+	/** Crouched: the pelvis drops this much (cm) and the spine leans forward (deg); the feet stay planted. Deep enough
+	 *  that the whole crouched body (hit boxes too) stays under the 110 cm crouched capsule, so 115 cm cover hides it. */
 	UPROPERTY(EditAnywhere, Category="Hitmen|Anim|Procedural", meta=(ClampMin="0", Units="cm"))
-	float CrouchPelvisDrop = 38.f;
+	float CrouchPelvisDrop = 56.f;
 
 	UPROPERTY(EditAnywhere, Category="Hitmen|Anim|Procedural", meta=(Units="deg"))
-	float CrouchSpineLean = 14.f;
+	float CrouchSpineLean = 26.f;
 
 	/** Sliding: lower, leaning back, the feet out in front. */
 	UPROPERTY(EditAnywhere, Category="Hitmen|Anim|Procedural", meta=(ClampMin="0", Units="cm"))

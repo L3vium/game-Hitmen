@@ -16,6 +16,7 @@ class UHitmenMeleeComponent;
 class UHitmenBodyCarryComponent;
 class UHitmenSightroomComponent;
 class UHitmenEmoteComponent;
+class UHitmenCoverComponent;
 class AAIController;
 class UVOIPTalker;
 class USoundAttenuation;
@@ -212,6 +213,13 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Hitmen|Components")
 	TObjectPtr<UHitmenEmoteComponent> EmoteComponent;
+
+	/** Crouched behind low cover: hidden, and aiming pops you over it. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Hitmen|Components")
+	TObjectPtr<UHitmenCoverComponent> CoverComponent;
+
+	/** Stood up from cover to aim: ducks back when the aim is let go (if crouch is still held). */
+	bool bPoppedUpFromCover = false;
 
 	/** Canopy shown during the intro drop (engine shapes until the team assigns a mesh). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Hitmen|Components")

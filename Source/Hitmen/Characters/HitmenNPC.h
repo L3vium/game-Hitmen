@@ -72,7 +72,8 @@ public:
 
 	// ---- Cover (server) ----
 	void SetCoverLocation(const FVector& Location) { CoverLocation = Location; bHasCover = true; }
-	void ClearCover() { bHasCover = false; }
+	/** Leaves its cover (and the cover slot it claimed, if any). */
+	void ClearCover();
 	bool HasCover() const { return bHasCover; }
 	FVector GetCoverLocation() const { return CoverLocation; }
 	/** Standing at its cover point: crouches behind it between bursts. */

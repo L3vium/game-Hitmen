@@ -291,6 +291,11 @@ with tabs, one row per setting (label left, `< value >` or a slider right) and t
   pistol is silenced.
 - **Keycards**: acquired items shown next to the inventory, cannot be dropped. Doors may require
   a keycard ID (0, 1, 2…). NPCs can carry keycards and drop them on death.
+- **Cover**: crouched behind low cover (115 cm: cover barriers, low walls, the PCG cover line) you are fully hidden and
+  out of the line of fire: the crouched body, hit boxes included, stays under the 110 cm crouched capsule (a deeper
+  crouch: `CrouchPelvisDrop` 56, `CrouchSpineLean` 26). A small mark under the crosshair says you are in cover
+  (`UHitmenCoverComponent`, checked on a timer only while crouched). Aiming from cover stands you up over it
+  (`bAimPopsOverCover`, on); letting go of the aim ducks you back down if crouch is still held. Cover can be vaulted.
 - **Stealth kill**: `F` next to a target that is not looking at you — from any side, standing or crouched (a guard
   that sees you coming detects you first and fights). The attacker blends in to the strike position and the view
   turns over 0.25 s (no snap); both are held, the attack plays (body and first-person arms), the victim reacts and dies
@@ -445,6 +450,7 @@ act (fire for the lighter, notes for the remote distraction, a swirl for blink a
 | Weapon chest | A low dark container (`BP_WeaponChest`, a `BP_Container_Random` child) whose random pool is the long guns (SMG, rifle, shotgun, sniper) |
 | Vent | Crouch-size duct (120 x 120 inside; crouched you are 110 cm); its hatches are small doors (vertical hinge on the side) that swing away from the opener; poison spreads to linked rooms only if fully closed. Builders: `vent_duct()` / `vent_hatch()`, `building(vents=[(face, t, floor)])` for a hatch in a wall at floor level |
 | Poisonable drink | Poison vial target |
+| Cover barrier | `AHitmenCoverBarrier` (`BP_CoverBarrier`): low cover 115 cm high along its X axis, `Length`, `Style` (`DA_CoverStyle_Jersey`, `_Sandbags`, `_Crates`, `_MetalBarrier`, `_Planter`: piece mesh, material, spacing, height, depth, jitter), placed from the LD tab (Cover 115). A crouched body hides behind it, a standing one shoots over it, it can be vaulted; guards get cover slots on both faces (`UHitmenCoverSubsystem`). Any actor tagged `HitmenCover` (LD blocks, PCG cover lines) gives slots along each low piece too |
 | Breakable wall | Breaks on any explosion (weapon, C4, tank): dust over its face (`BreakFX`), a crumbling sound (`BreakSound`, else `EHitmenSound::WallBreak`) and chunks thrown out (`DebrisCount`, gone after `DebrisLifetime`) |
 | Mounted machine gun | A free-standing tripod (no pedestal: place it anywhere), the gun high on it; usable from any side (`bUsableFromAnySide`), `YawArcDegrees` 180 (270, 360 = all around), `Damage` 18, `RoundsPerMinute` 660, `Range` 80 m, look speed matches the player's; the view sits above the gun and the shield plate sits low, so the barrel shows; bullets go where the crosshair points (traced from the view, fired from the muzzle); the camera uses your field of view; every shot has a sound, a muzzle light flash and a view shake; takes damage, part of it reaches the gunner |
 | Tank | Enter, third-person view; health bar at the top of the HUD while driving; shells go where the crosshair points (the view line is traced from the camera behind the tank); a parked, empty tank takes no damage (`bEmptyVehicleTakesDamage` off), so it is always whole when you get in; a reload ring around the crosshair (1.25 s), `[F] Exit` bottom right; its cannon barrel follows the aim, slides back 120 cm and the hull rocks on a shot; the shell is a glowing slug that flies straight and near-instantly (no gravity, 20000 cm/s) and blasts 12 m wide; fire sound, muzzle blast, view shake; server-driven from any client; damageable (a driven tank belongs to its driver's team; its own shells never hurt it or its driver), driver ejected when destroyed |
@@ -471,8 +477,12 @@ about two pixels wide at any distance (`AimLaserScreenWidth`).
 **In combat** guards hold their ground: within `ShootingRange` (15 m, on the NPC; snipers unlimited) they stand and shoot,
 farther away or out of sight they walk closer until in range, and they never back away. They turn to face their target
 (strafing while they move) instead of facing where they walk. With you in sight they take **cover** when they find some
-(`UBTTask_HitmenFindCover`: a reachable point within 8 m and inside their range that hides a crouched guard from you but
-lets it shoot standing), duck behind it during the pause between bursts and stand up 0.35 s before the next one.
+(`UBTTask_HitmenFindCover`): first a free **cover slot** within 15 m (barriers and low blocks tagged `HitmenCover`;
+the cover must stand between the slot and you, the path no longer than 1.8x the straight line, `SlotSearchRadius`,
+`SlotPathTests`, `MaxPathDetour`), claimed so two guards never share one; out of range, they advance to a slot nearer
+you; else a reachable point within 8 m that hides a crouched guard from you but lets it shoot standing. They duck
+behind it during the pause between bursts and stand up 0.35 s before the next one, and leave it as soon as you flank
+it (the cover is checked again every pass). Hiding from an unseen shooter uses cover slots first too.
 Unarmed NPCs only fight within `UnarmedReach` (1.6 m).
 
 There are no civilians: every NPC is a guard (patrol, stationary, sentry, sniper) or a VIP candidate, and at match start every candidate not picked becomes a plain armed guard with the normal guard behaviour (`CandidateGuardWeapon`, else its `DefaultWeapon`, else Project Settings -> Hitmen -> AI -> `DefaultGuardWeapon`, the pistol; named "Guard"; the VIP reads "Target").
@@ -519,7 +529,10 @@ smoke, darkness, invisibility) drives perception, kill witnesses and body sighti
 lies).
 
 **Vision** (`AHitmenAIController`, "Hitmen|AI|Sight"): the white fill rises at full rate in the focal cone (±30°) and at
-0.35x at the edge of the view (65°); head, chest and pelvis are traced, so a body half hidden behind cover fills slower
+0.35x at the edge of the view (65°); **up and down** an NPC sees far less: calm or suspicious only 20° above its eye
+line (`MaxSightElevationUp`, measured from the level whatever its head pitch: a player on a roof or a ledge above it
+goes unseen), alerted 45° (`AlertedSightElevationUp`), the target it is fighting at any height; 60° below
+(`MaxSightElevationDown`); above 8° the fill rises slower (`UpwardFocalElevation`, `UpwardRateMultiplier` 0.35); head, chest and pelvis are traced, so a body half hidden behind cover fills slower
 (0.4x with one part in view). Alarming in view (2.5x): a weapon in hand, sprinting, climbing, vaulting, hanging,
 sliding, crouch-walking.
 

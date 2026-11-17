@@ -15,7 +15,13 @@ viewport looks at, snapped to the grid set at the top (50 cm), in the outliner f
   path is a spline: add points, it stays straight between them, a hatch at each open end.
 - **Bake**: **Bake To Static Meshes** (Details) or **Bake selected** turns a structure into plain cubes (one actor per box)
   and keeps its fixtures, to hand-edit or merge.
-- **PCG**: **Cover line** (vault-height cover with a climb block every 16 m) and **Rock line** (a 45 cm step, a 100 cm vault
+- **Cover 115**: a cover barrier (`BP_CoverBarrier`) at the cover metric: crouched players and guards hide behind it,
+  guards fight from it. Set **Length** and **Style** in Details. A new look: duplicate `DA_CoverStyle_Jersey`
+  (`/Game/Hitmen/Data/Cover`) and swap its **Mesh** (one piece, `MeshSize` its size), **Material**, **Segment Length**,
+  **Piece Gap** (crates), **Default Height / Depth** and the jitters. Any low block or mesh actor tagged `HitmenCover`
+  becomes cover for the guards too (slots along each piece between `MinCoverHeight` and `MaxCoverHeight`, Project
+  Settings -> Hitmen -> Cover).
+- **PCG**: **Cover line** (115 cm cover tagged `HitmenCover`, with a climb block every 16 m) and **Rock line** (a 45 cm step, a 100 cm vault
   block, a 220 cm climb block every 9 m, sunk into the ground, turned a little) are splines that run
   `/Game/Hitmen/PCG/PCG_Hitmen_CoverLine` / `PCG_Hitmen_Rocks`: edit the spline, then **Generate** (Details) or
   **Generate selected**. A building with **Dress Roof** runs `PCG_Hitmen_RoofDressing` inside its roof outline (crates,

@@ -12,7 +12,16 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
   (`ClingBones`) biting; guards shake it off (`NPCShakeOffTime`, `ShakeOffSpeed`, `StunTime`), players tear it off with
   `F` ("Shake off"). Replicated state and cling spot; no Tick (timers). Juice hooks `Juice_OnLaunched`, `_OnLanded`,
   `_OnLeap`, `_OnLatched`, `_OnBite`, `_OnShakenOff`, `_OnVanished`.
-- `Tools/Editor/hitmen_patch_0120.py` (steps goobyr, gym_armoury) and `Tools/Editor/hitmen_check_labels.py` (labels
+- Cover: `AHitmenCoverBarrier` (`BP_CoverBarrier`, styles `DA_CoverStyle_Jersey`, `_Sandbags`, `_Crates`,
+  `_MetalBarrier`, `_Planter`; `UHitmenCoverStyle`), 115 cm; `UHitmenCoverSubsystem` cover slots (barriers and any
+  actor tagged `HitmenCover`, Project Settings -> Hitmen -> Cover); `UHitmenCoverComponent` on the player (in-cover mark
+  under the crosshair, aiming pops you over it: `bAimPopsOverCover`); LD tab button "Cover 115"; a cover range in the
+  gym (one barrier of each style, two guards on duty) and 18 barriers in San Lazaro (market, plain, gate court,
+  estate, garden, cave hall and den).
+- NPC vertical sight: `MaxSightElevationUp` (20°), `AlertedSightElevationUp` (45°), `MaxSightElevationDown` (60°),
+  `UpwardFocalElevation`, `UpwardRateMultiplier`; applied to every sight cone test of an NPC
+  (`AHitmenAIController::GetSightElevationLimits`).
+- `Tools/Editor/hitmen_patch_0120.py` (steps goobyr, gym_armoury, cover, cover_gym, cover_ldtest) and `Tools/Editor/hitmen_check_labels.py` (labels
   printed on top of each other; `problems 0`).
 
 - Window vault through a low opening: a vault, climb-over or hang whose top has a lintel lower than a standing body
@@ -20,6 +29,12 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
   movement component, `LowOpeningEyeMargin` on the player; `IsLowOpeningPass`). `HitmenTraverse` logs its plan.
 
 ### Changed
+- Guards take cover at cover slots first (`UBTTask_HitmenFindCover`: `SlotSearchRadius`, `SlotPathTests`,
+  `MaxPathDetour`; a claimed slot is never shared; out of range they advance to a slot nearer their target), also when
+  hiding from an unseen shooter; the crouched test height is 108 cm.
+- Crouch pose deeper (`CrouchPelvisDrop` 56, `CrouchSpineLean` 26): the crouched body, hit boxes included, stays
+  under the 110 cm crouched capsule (it reached 131 cm).
+- PCG cover line: 115 cm cover (was 110), new lines are tagged `HitmenCover`.
 - Head bob: walking forward or back bobs the view up and down only; strafing sways it left / right (and rolls) only;
   a diagonal mixes both (the sway used to follow every step, so walking forward bobbed and swayed at once). The
   first-person arms follow the same split.

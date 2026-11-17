@@ -19,6 +19,8 @@ namespace HitmenTags
 	inline const FName NoTraversal(TEXT("HitmenNoTraversal"));
 	/** Heightfield ground tiles (one material): their surface is read from the slope, like their colour. */
 	inline const FName Terrain(TEXT("HitmenTerrain"));
+	/** Low cover (barriers, LD blocks, PCG cover lines): guards get cover slots along it. */
+	inline const FName Cover(TEXT("HitmenCover"));
 }
 
 namespace HitmenStencil

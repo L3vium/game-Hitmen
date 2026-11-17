@@ -84,6 +84,22 @@ public:
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="AI")
 	TSoftObjectPtr<UHitmenWeaponData> DefaultGuardWeapon;
 
+	// ---- Cover (guards and players crouch behind low cover) ----
+	/** Low cover gives guards slots this far apart along its faces (barriers and blocks tagged HitmenCover). */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Cover", meta=(ClampMin="30", Units="cm"))
+	float CoverSlotSpacing = 100.f;
+
+	/** A slot is this far out from the cover's face (where a crouched guard's feet go). */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Cover", meta=(ClampMin="20", Units="cm"))
+	float CoverSlotStandOff = 40.f;
+
+	/** Only cover from this high (to hide a crouched body) up to MaxCoverHeight (still shot over standing) gets slots. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Cover", meta=(ClampMin="0", Units="cm"))
+	float MinCoverHeight = 80.f;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Cover", meta=(ClampMin="0", Units="cm"))
+	float MaxCoverHeight = 170.f;
+
 	// ---- Visuals ----
 	/** Unlit additive material for bullet tracers (vector "Color", scalar "Opacity"). */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Visuals")

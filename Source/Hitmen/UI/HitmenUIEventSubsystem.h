@@ -396,6 +396,10 @@ public:
 	void SetInteractionInfo(const FText& Info) { InteractionInfo = Info; }
 	const FText& GetInteractionInfo() const { return InteractionInfo; }
 
+	/** Crouched behind low cover (a small mark under the crosshair). */
+	void SetInCover(bool bInCover) { bCoverMark = bInCover; }
+	bool IsInCover() const { return bCoverMark; }
+
 	/** A small plain hint bottom right ("F  Throw" while aiming), empty = none. */
 	void SetCornerHint(const FText& Hint) { CornerHint = Hint; }
 	const FText& GetCornerHint() const { return CornerHint; }
@@ -461,6 +465,7 @@ private:
 
 	FText InteractionInfo;
 	FText CornerHint;
+	bool bCoverMark = false;
 	TArray<FHitmenHUDStatusTimer> StatusTimers;
 
 	UPROPERTY(Transient)

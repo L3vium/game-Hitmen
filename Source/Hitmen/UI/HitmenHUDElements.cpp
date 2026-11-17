@@ -216,6 +216,8 @@ void UHitmenDamageVignetteWidget::NativeTick(const FGeometry& MyGeometry, float 
 	const AHitmenCharacterBase* Character = GetOwningPlayer() ? Cast<AHitmenCharacterBase>(GetOwningPlayer()->GetPawn()) : nullptr;
 	const bool bConcealed = Character && Character->GetStatusEffects() && Character->GetStatusEffects()->HasStatus(EHitmenStatusEffect::Concealed);
 	HiddenAlpha = FMath::FInterpTo(HiddenAlpha, bConcealed ? 1.f : 0.f, InDeltaTime, 6.f);
+	const UHitmenUIEventSubsystem* UIEvents = GetUIEvents();
+	CoverAlpha = FMath::FInterpTo(CoverAlpha, UIEvents && UIEvents->IsInCover() ? 1.f : 0.f, InDeltaTime, 10.f);
 	const float TargetLow = HealthRatio < LowHealthThreshold && HealthRatio > 0.f ? 1.f - HealthRatio / LowHealthThreshold : 0.f;
 	LowHealth = FMath::FInterpTo(LowHealth, TargetLow, InDeltaTime, 3.f);
 	if (TargetLow > 0.f)
@@ -252,9 +254,17 @@ int32 UHitmenDamageVignetteWidget::NativePaint(const FPaintArgs& Args, const FGe
 		UHitmenIconButton::PaintGlyph(OutDrawElements, LayerId + 1, AllottedGeometry, EHitmenIconGlyph::EyeOff, FVector2D(Size.X * 0.5f, Size.Y * 0.5f + 70.f), 12.f,
 			FLinearColor(1.f, 1.f, 1.f, 0.7f * HiddenAlpha), 2.f);
 	}
+	if (CoverAlpha > 0.01f)
+	{
+		// In cover: a low wall with a head ducked behind it, under the crosshair.
+		const FVector2D Mark(Size.X * 0.5f, Size.Y * 0.5f + 46.f);
+		const FLinearColor Ink(1.f, 1.f, 1.f, 0.65f * CoverAlpha);
+		HitmenUI::PaintBox(OutDrawElements, LayerId + 1, AllottedGeometry, Mark + FVector2D(-11.f, 0.f), FVector2D(22.f, 7.f), Ink);
+		HitmenUI::PaintArc(OutDrawElements, LayerId + 1, AllottedGeometry, Mark + FVector2D(0.f, -1.f), 5.f, 180.f, 360.f, Ink, 2.f, 12);
+	}
 	if (Strength <= 0.01f)
 	{
-		return HiddenAlpha > 0.01f ? Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId + 2, InWidgetStyle, bParentEnabled) : LayerId;
+		return (HiddenAlpha > 0.01f || CoverAlpha > 0.01f) ? Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId + 2, InWidgetStyle, bParentEnabled) : LayerId;
 	}
 	// Where the hit came from: a red arc around the crosshair toward the shooter (0 = ahead, clockwise).
 	if (Pulse > 0.02f)

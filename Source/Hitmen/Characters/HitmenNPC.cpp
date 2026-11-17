@@ -1,6 +1,7 @@
 // Hitmen — NPC
 
 #include "Characters/HitmenNPC.h"
+#include "AI/HitmenCoverSubsystem.h"
 #include "Core/HitmenText.h"
 #include "Core/HitmenGameSettings.h"
 #include "Engine/SkeletalMesh.h"
@@ -834,8 +835,18 @@ void AHitmenNPC::OnDamaged(float Damage, AActor* InstigatorActor, bool bHeadshot
 	AlertComponent->OnDamagedBy(InstigatorActor);
 }
 
+void AHitmenNPC::ClearCover()
+{
+	bHasCover = false;
+	if (UHitmenCoverSubsystem* Cover = UHitmenCoverSubsystem::Get(this))
+	{
+		Cover->ReleaseAll(this);
+	}
+}
+
 void AHitmenNPC::HandleDeath(AActor* Killer, AActor* DamageCauser, bool bHeadshot)
 {
+	ClearCover();
 	AlertComponent->SetSuppressed(true);
 	AlertComponent->SetAlertState(EHitmenAlertState::Unaware);
 	AlertWidget->SetVisibility(false);

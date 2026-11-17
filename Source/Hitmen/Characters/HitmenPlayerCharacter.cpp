@@ -1,6 +1,7 @@
 // Hitmen — player character
 
 #include "Characters/HitmenPlayerCharacter.h"
+#include "Components/HitmenCoverComponent.h"
 #include "Core/HitmenText.h"
 #include "Characters/HitmenAnimNodes.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -97,6 +98,7 @@ AHitmenPlayerCharacter::AHitmenPlayerCharacter(const FObjectInitializer& ObjectI
 	BodyCarryComponent = CreateDefaultSubobject<UHitmenBodyCarryComponent>(TEXT("BodyCarry"));
 	SightroomComponent = CreateDefaultSubobject<UHitmenSightroomComponent>(TEXT("Sightroom"));
 	EmoteComponent = CreateDefaultSubobject<UHitmenEmoteComponent>(TEXT("Emote"));
+	CoverComponent = CreateDefaultSubobject<UHitmenCoverComponent>(TEXT("Cover"));
 
 	ParachuteCanopy = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ParachuteCanopy"));
 	ParachuteCanopy->SetupAttachment(GetCapsuleComponent());
@@ -421,6 +423,7 @@ float AHitmenPlayerCharacter::GetTargetEyeHeight() const
 void AHitmenPlayerCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
 {
 	Super::OnStartCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	CoverComponent->SetCrouched(true);
 	// The capsule centre just dropped: keep the eye where it was, then ease it down.
 	CurrentEyeHeight += ScaledHalfHeightAdjust;
 	FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, CurrentEyeHeight));
@@ -429,6 +432,7 @@ void AHitmenPlayerCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledH
 void AHitmenPlayerCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
 {
 	Super::OnEndCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	CoverComponent->SetCrouched(false);
 	CurrentEyeHeight -= ScaledHalfHeightAdjust;
 	FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, CurrentEyeHeight));
 }
@@ -1317,6 +1321,11 @@ void AHitmenPlayerCharacter::Input_SprintTapped()
 void AHitmenPlayerCharacter::Input_CrouchChanged(bool bWantsCrouch)
 {
 	bWantsCrouchInput = bWantsCrouch;
+	if (!bWantsCrouch)
+	{
+		// Released while popped up from cover: stays up after the aim.
+		bPoppedUpFromCover = false;
+	}
 	if (bWantsCrouch)
 	{
 		Crouch();
@@ -1371,6 +1380,20 @@ void AHitmenPlayerCharacter::Input_AimChanged(bool bWantsAim)
 		bIsAiming = bNewAim;
 		Server_SetAiming(bNewAim);
 		Juice_OnAimChanged(bNewAim);
+	}
+	// Cover: aiming stands you up over it, letting go ducks you back down (crouch still held).
+	if (bNewAim && bIsCrouched && CoverComponent->ShouldPopUpToAim())
+	{
+		bPoppedUpFromCover = true;
+		UnCrouch();
+	}
+	else if (!bNewAim && bPoppedUpFromCover)
+	{
+		bPoppedUpFromCover = false;
+		if (bWantsCrouchInput)
+		{
+			Crouch();
+		}
 	}
 }
 

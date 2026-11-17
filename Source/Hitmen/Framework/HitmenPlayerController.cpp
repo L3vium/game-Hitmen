@@ -1,6 +1,7 @@
 // Hitmen — player controller
 
 #include "Framework/HitmenPlayerController.h"
+#include "Components/HitmenCoverComponent.h"
 #include "Core/HitmenText.h"
 #include "StatusEffects/HitmenStatusEffectComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -510,6 +511,11 @@ void AHitmenPlayerController::BindHUDSources(APawn* InPawn)
 	HUDAbilities = InPawn->FindComponentByClass<UHitmenAbilityComponent>();
 	HUDHealth = InPawn->FindComponentByClass<UHitmenHealthComponent>();
 	HUDCarry = InPawn->FindComponentByClass<UHitmenBodyCarryComponent>();
+	HUDCover = InPawn->FindComponentByClass<UHitmenCoverComponent>();
+	if (UHitmenCoverComponent* Cover = HUDCover.Get())
+	{
+		Cover->OnCoverChanged.AddUniqueDynamic(this, &AHitmenPlayerController::HandleHUDCoverChanged);
+	}
 	if (UHitmenInventoryComponent* Inventory = HUDInventory.Get())
 	{
 		Inventory->OnInventoryChanged.AddUniqueDynamic(this, &AHitmenPlayerController::HandleHUDInventoryChanged);
@@ -531,6 +537,14 @@ void AHitmenPlayerController::BindHUDSources(APawn* InPawn)
 	GetWorldTimerManager().SetTimer(HUDRefreshTimer, this, &AHitmenPlayerController::RefreshHUDViews, HUDRefreshInterval, true);
 }
 
+void AHitmenPlayerController::HandleHUDCoverChanged(bool bInCover)
+{
+	if (UHitmenUIEventSubsystem* UI = UHitmenUIEventSubsystem::Get(this))
+	{
+		UI->SetInCover(bInCover);
+	}
+}
+
 void AHitmenPlayerController::UnbindHUDSources()
 {
 	if (UHitmenInventoryComponent* Inventory = HUDInventory.Get())
@@ -546,6 +560,12 @@ void AHitmenPlayerController::UnbindHUDSources()
 	{
 		Carry->OnCarryChanged.RemoveAll(this);
 	}
+	if (UHitmenCoverComponent* Cover = HUDCover.Get())
+	{
+		Cover->OnCoverChanged.RemoveAll(this);
+	}
+	HandleHUDCoverChanged(false);
+	HUDCover = nullptr;
 	HUDInventory = nullptr;
 	HUDAbilities = nullptr;
 	HUDHealth = nullptr;
