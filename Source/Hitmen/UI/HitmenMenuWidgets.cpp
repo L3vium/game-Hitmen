@@ -396,6 +396,7 @@ void UHitmenDebugPanelWidget::BuildDefaultLayout()
 		case 0: Button->OnItemClicked.AddUniqueDynamic(this, &UHitmenDebugPanelWidget::HandleWeaponClicked); break;
 		case 1: Button->OnItemClicked.AddUniqueDynamic(this, &UHitmenDebugPanelWidget::HandleAbilityClicked); break;
 		case 2: Button->OnItemClicked.AddUniqueDynamic(this, &UHitmenDebugPanelWidget::HandleKeycardClicked); break;
+		case 4: Button->OnItemClicked.AddUniqueDynamic(this, &UHitmenDebugPanelWidget::HandleOutsideViewClicked); break;
 		default: Button->OnItemClicked.AddUniqueDynamic(this, &UHitmenDebugPanelWidget::HandleGodClicked); break;
 		}
 		HitmenUI::AddToVBox(Column, Button, FMargin(0.f, 1.f));
@@ -432,6 +433,16 @@ void UHitmenDebugPanelWidget::BuildDefaultLayout()
 		AddButton(FText::Format(HITMEN_TEXT("HitmenMenus.Keycard", "Keycard {0}"), FText::AsNumber(Card)), Card, 2);
 	}
 	AddButton(HITMEN_TEXT("HitmenMenus.God", "Toggle god mode"), 0, 3);
+	HitmenUI::AddToVBox(Column, HitmenUI::MakeText(WidgetTree, HITMEN_TEXT("HitmenMenus.Views", "VIEWS"), 14, TEXT("Bold"), HitmenUI::TextDim()), FMargin(0.f, 8.f, 0.f, 2.f));
+	AddButton(HITMEN_TEXT("HitmenMenus.OutsideView", "[F10] Outside view (third person)"), 0, 4);
+}
+
+void UHitmenDebugPanelWidget::HandleOutsideViewClicked(int32 Index)
+{
+	if (AHitmenPlayerController* PC = GetHitmenPC())
+	{
+		PC->HitmenOutsideView();
+	}
 }
 
 void UHitmenDebugPanelWidget::HandleWeaponClicked(int32 Index)

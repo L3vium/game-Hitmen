@@ -1,6 +1,7 @@
 // Hitmen — combat helpers
 
 #include "Weapons/HitmenCombatLibrary.h"
+#include "Characters/HitmenPlayerCharacter.h"
 #include "Core/HitmenInterfaces.h"
 #include "AI/HitmenAISubsystem.h"
 #include "Hitmen.h"
@@ -54,6 +55,10 @@ void UHitmenCombatLibrary::GetAimPoint(const APawn* Pawn, FVector& OutLocation, 
 	OutLocation = FVector::ZeroVector;
 	OutDirection = FVector::ForwardVector;
 	if (!Pawn)
+	{
+		return;
+	}
+	if (const AHitmenPlayerCharacter* Player = Cast<AHitmenPlayerCharacter>(Pawn); Player && Player->GetOutsideViewAim(OutLocation, OutDirection))
 	{
 		return;
 	}

@@ -26,6 +26,10 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
   `F` drops you onto it (`bAirTakedowns`, `AirTakedownMaxHorizontal`, `AirTakedownLedgeReach`, `AirTakedownMinDrop`,
   `AirTakedownMaxDrop`, `AirTakedownDropSpeed`, `AirTakedownRecoverTime`, `AirTakedownLandingShake`); prompt
   "Takedown from above".
+- Debug outside view: `F10`, the debug tools (VIEWS) and the console `HitmenOutsideView`, where cheats are allowed;
+  a third-person camera behind you (`OutsideViewDistance`, `OutsideViewOffset`, `OutsideViewBlendTime` on the player),
+  your body and your gun in its hand as the others see them, aim through the camera from the eye
+  (`AHitmenPlayerCharacter::GetOutsideViewAim`); a row in the cheat panel.
 - `Tools/Editor/hitmen_patch_0120.py` (steps goobyr, gym_armoury, cover, cover_gym, cover_ldtest) and `Tools/Editor/hitmen_check_labels.py` (labels
   printed on top of each other; `problems 0`).
 

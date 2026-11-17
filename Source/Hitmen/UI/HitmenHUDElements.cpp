@@ -706,7 +706,8 @@ int32 UHitmenCheatPanelWidget::NativePaint(const FPaintArgs& Args, const FGeomet
 	const float Width = 250.f;
 	const float RowHeight = 27.f;
 	const float TitleHeight = 28.f;
-	const float Height = TitleHeight + RowHeight * UE_ARRAY_COUNT(Rows) + 8.f;
+	// One more row: F10 outside view (local, not a server cheat).
+	const float Height = TitleHeight + RowHeight * (UE_ARRAY_COUNT(Rows) + 1) + 8.f;
 	const FVector2D Origin(Size.X - 24.f - Width, (Size.Y - Height) * 0.5f);
 	HitmenUI::PaintGradient(OutDrawElements, LayerId, AllottedGeometry, Origin - FVector2D(30.f, 0.f), FVector2D(Width + 54.f, Height),
 		FLinearColor(0.f, 0.f, 0.f, 0.f), FLinearColor(0.f, 0.f, 0.f, 0.5f), true);
@@ -736,6 +737,26 @@ int32 UHitmenCheatPanelWidget::NativePaint(const FPaintArgs& Args, const FGeomet
 			{
 				HitmenUI::PaintFrame(OutDrawElements, LayerId + 1, AllottedGeometry, Box, FVector2D(12.f), FLinearColor(1.f, 1.f, 1.f, 0.45f), 1.f);
 			}
+		}
+	}
+	if (!bSpectating)
+	{
+		const bool bOn = CheatUI && CheatUI->IsOutsideView();
+		const float Y = Origin.Y + TitleHeight + UE_ARRAY_COUNT(Rows) * RowHeight;
+		const float Alpha = bOn ? 1.f : 0.62f;
+		const FString Label = HITMEN_TEXT("Cheat.OutsideView", "Outside view (third person)").ToString();
+		const FVector2D KeySize = HitmenUI::PaintKey(OutDrawElements, LayerId + 1, AllottedGeometry, TEXT("F10"), FVector2D(Origin.X, Y), 12, Alpha);
+		const FVector2D LabelSize = HitmenUI::MeasureText(Label, LabelFont);
+		HitmenUI::PaintText(OutDrawElements, LayerId + 1, AllottedGeometry, Label, FVector2D(Origin.X + KeySize.X + 10.f, Y + (KeySize.Y - LabelSize.Y) * 0.5f), LabelFont,
+			FLinearColor(1.f, 1.f, 1.f, Alpha));
+		const FVector2D Box(Origin.X + Width - 14.f, Y + (KeySize.Y - 12.f) * 0.5f);
+		if (bOn)
+		{
+			HitmenUI::PaintBox(OutDrawElements, LayerId + 1, AllottedGeometry, Box, FVector2D(12.f), HitmenUI::Warning());
+		}
+		else
+		{
+			HitmenUI::PaintFrame(OutDrawElements, LayerId + 1, AllottedGeometry, Box, FVector2D(12.f), FLinearColor(1.f, 1.f, 1.f, 0.45f), 1.f);
 		}
 	}
 	return Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId + 2, InWidgetStyle, bParentEnabled);

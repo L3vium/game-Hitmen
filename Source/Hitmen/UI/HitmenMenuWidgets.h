@@ -91,6 +91,7 @@ protected:
 	UFUNCTION() void HandleAbilityClicked(int32 Index);
 	UFUNCTION() void HandleKeycardClicked(int32 Index);
 	UFUNCTION() void HandleGodClicked(int32 Index);
+	UFUNCTION() void HandleOutsideViewClicked(int32 Index);
 
 	bool bGodMode = false;
 };

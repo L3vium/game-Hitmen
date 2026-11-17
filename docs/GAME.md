@@ -669,7 +669,11 @@ Font: Barlow Condensed (`FNT_Barlow`). Painted in code (`HitmenHUDElements`, `Hi
   `F1` invulnerable, `F2` infinite ammo, `F3` no cooldown, `F4` invisible to AI and cameras, `F5` respawn every NPC as
   placed (class, place, behaviour, route, group, keycard: recorded at start), `F6` kill all NPCs, `F7` reload the map,
   `F8` fly through walls (look to steer, `Space` / `Ctrl` up / down, `Shift` x3, `CheatFlyFastMultiplier`), `F9`
-  **revive**: dead, you stand up where you died with your loadout (also the console command `Revive`). Server-checked
+  **revive**: dead, you stand up where you died with your loadout (also the console command `Revive`); `F10` the
+  **outside view** (local only, also in the debug tools and the console `HitmenOutsideView`): the view leaves your head
+  for a third-person camera behind and right of you (`OutsideViewDistance` 3 m, `OutsideViewOffset`, never through
+  walls) and you keep playing: you see your body, its animations, your gun in its hand and its juice as the others do;
+  shots go where the crosshair points and leave from your eye (the server checks are unchanged). Server-checked
   (`AllowsDebugCommands`); the engine's F1-F5 view modes and F9 screenshot are cleared in `DefaultInput.ini`.
 - **Map markers**: anything with a `HitmenMapMarker` component shows on the minimap and the pause map, drawn and named
   by its kind (a `DA_MapMarker_*` data asset: legend name, colour, shape or icon, size, which maps, legend order, and

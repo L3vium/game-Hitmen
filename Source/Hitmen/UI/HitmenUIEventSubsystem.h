@@ -396,6 +396,10 @@ public:
 	void SetInteractionInfo(const FText& Info) { InteractionInfo = Info; }
 	const FText& GetInteractionInfo() const { return InteractionInfo; }
 
+	/** Debug outside view on (cheat panel row). */
+	void SetOutsideView(bool bOn) { bOutsideViewOn = bOn; }
+	bool IsOutsideView() const { return bOutsideViewOn; }
+
 	/** Crouched behind low cover (a small mark under the crosshair). */
 	void SetInCover(bool bInCover) { bCoverMark = bInCover; }
 	bool IsInCover() const { return bCoverMark; }
@@ -466,6 +470,7 @@ private:
 	FText InteractionInfo;
 	FText CornerHint;
 	bool bCoverMark = false;
+	bool bOutsideViewOn = false;
 	TArray<FHitmenHUDStatusTimer> StatusTimers;
 
 	UPROPERTY(Transient)

@@ -170,6 +170,10 @@ public:
 	UFUNCTION(Exec)
 	void Revive();
 
+	/** Console (and F10) where cheats are allowed: the outside view (third person behind you), local only. */
+	UFUNCTION(Exec, BlueprintCallable, Category="Hitmen|Debug")
+	void HitmenOutsideView();
+
 	/** Console, QA: tries a vault / climb toward the view now (the same plan Space uses). */
 	UFUNCTION(Exec)
 	void HitmenTraverse();

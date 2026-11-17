@@ -273,6 +273,8 @@ void AHitmenPlayerController::SetupInputComponent()
 	{
 		InputComponent->BindKey(Key, IE_Pressed, this, &AHitmenPlayerController::HandleCheatKey);
 	}
+	// F10: the outside view (debug, local only).
+	InputComponent->BindKey(EKeys::F10, IE_Pressed, this, &AHitmenPlayerController::HitmenOutsideView);
 	// Watching: on AZERTY the number row types & e-acute " without Shift; Windows reports those keys, never One / Two /
 	// Three, so the views also listen to them (and to the numpad).
 	const FKey DigitKeys[] = { EKeys::Ampersand, EKeys::E_AccentAigu, EKeys::Quote, EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree };
@@ -295,6 +297,22 @@ void AHitmenPlayerController::HandleSpectatorDigitKey(FKey Key)
 	else
 	{
 		HandleSpectatorFreeView();
+	}
+}
+
+void AHitmenPlayerController::HitmenOutsideView()
+{
+	const AHitmenGameState* GS = GetWorld()->GetGameState<AHitmenGameState>();
+	AHitmenPlayerCharacter* Hitman = Cast<AHitmenPlayerCharacter>(GetPawn());
+	if (!GS || !GS->AreDebugCommandsAllowed() || !Hitman || IsGameplayInputBlocked())
+	{
+		return;
+	}
+	UHitmenSoundLibrary::PlayHitmenSound2D(this, EHitmenSound::UIClick);
+	Hitman->SetOutsideView(!Hitman->IsOutsideView());
+	if (UHitmenUIEventSubsystem* UI = UHitmenUIEventSubsystem::Get(this))
+	{
+		UI->SetOutsideView(Hitman->IsOutsideView());
 	}
 }
 

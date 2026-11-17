@@ -60,6 +60,17 @@ public:
 	// ---- State ----
 	virtual bool IsAiming() const override { return bIsAiming; }
 
+	/** Debug (local only): the view leaves the head for a third-person camera behind you; you keep playing and see
+	 *  your body, its animations and juice as the others do. Weapon in the body's hand, shots from the eye. */
+	UFUNCTION(BlueprintCallable, Category="Hitmen|Debug")
+	void SetOutsideView(bool bOn);
+
+	UFUNCTION(BlueprintPure, Category="Hitmen|Debug")
+	bool IsOutsideView() const { return bOutsideView; }
+
+	/** Outside view: the aim goes where the camera looks, shot from the eye (server checks unchanged). */
+	bool GetOutsideViewAim(FVector& OutLocation, FVector& OutDirection) const;
+
 	/** F with nothing in focus throws the held weapon only while aiming (right mouse). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Hitmen|Inventory")
 	bool bThrowRequiresAim = true;
@@ -598,6 +609,24 @@ protected:
 
 	/** Local: emote orbit camera, blended from and back to the eye. True while it owns the view. */
 	bool UpdateEmoteCamera(float DeltaSeconds);
+
+	// ---- Outside view (debug) ----
+	/** Camera distance behind the head. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Camera|OutsideView", meta=(ClampMin="50", Units="cm"))
+	float OutsideViewDistance = 300.f;
+
+	/** Pivot from the body (cm): right of the head (Y) and up (Z), so the crosshair is not hidden by the body. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Camera|OutsideView")
+	FVector OutsideViewOffset = FVector(0.f, 45.f, 65.f);
+
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Camera|OutsideView", meta=(ClampMin="0", Units="s"))
+	float OutsideViewBlendTime = 0.3f;
+
+	/** Local: outside camera, blended from and back to the eye. True while it owns the view. */
+	bool UpdateOutsideCamera(float DeltaSeconds);
+
+	bool bOutsideView = false;
+	float OutsideViewAlpha = 0.f;
 
 	/** Local: the body (and its cosmetics) drawn for its owner (death and emote cameras) or hidden (first person). */
 	void SetBodyVisibleToOwner(bool bVisible);

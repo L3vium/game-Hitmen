@@ -319,6 +319,10 @@ void AHitmenPlayerCharacter::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	if ((bOutsideView || OutsideViewAlpha > 0.f) && UpdateOutsideCamera(DeltaSeconds))
+	{
+		return;
+	}
 	if (FootstepComponent)
 	{
 		// Your own steps fall on the head bob (UpdateHeadBob); everyone else's come from their animation.
@@ -1188,7 +1192,95 @@ int32 AHitmenPlayerCharacter::GetHitmenTeamId_Implementation() const
 
 USceneComponent* AHitmenPlayerCharacter::GetWeaponAttachComponent() const
 {
-	return IsLocallyControlled() && FirstPersonMesh->GetSkeletalMeshAsset() ? FirstPersonMesh.Get() : GetMesh();
+	// Outside view: in the body's hand, as everyone else sees it.
+	return IsLocallyControlled() && !bOutsideView && FirstPersonMesh->GetSkeletalMeshAsset() ? FirstPersonMesh.Get() : GetMesh();
+}
+
+void AHitmenPlayerCharacter::SetOutsideView(bool bOn)
+{
+	if (!IsLocallyControlled() || bOutsideView == bOn)
+	{
+		return;
+	}
+	bOutsideView = bOn;
+	// The held weapon moves first (to the body's hand, or back to the arms), so hiding the arms never hides it.
+	AHitmenWeaponBase* Held = InventoryComponent->GetActiveWeapon();
+	if (Held)
+	{
+		Held->RefreshAttachment();
+	}
+	if (bOn)
+	{
+		CancelEmote();
+		FirstPersonCamera->ClearAdditiveOffset();
+		FirstPersonCamera->bUsePawnControlRotation = false;
+		FirstPersonCamera->SetFieldOfView(BaseFOV);
+		FirstPersonMesh->SetVisibility(false, true);
+		bArmsVisible = false;
+		SetBodyVisibleToOwner(true);
+		if (Held && Held->GetRootComponent())
+		{
+			// It may have been hidden with the arms it hung on.
+			Held->GetRootComponent()->SetVisibility(true, true);
+		}
+	}
+	SetActorTickEnabled(true);
+}
+
+bool AHitmenPlayerCharacter::UpdateOutsideCamera(float DeltaSeconds)
+{
+	const float Step = DeltaSeconds / FMath::Max(OutsideViewBlendTime, 0.01f);
+	OutsideViewAlpha = FMath::Clamp(OutsideViewAlpha + (bOutsideView ? Step : -Step), 0.f, 1.f);
+	if (!bOutsideView && OutsideViewAlpha <= 0.f)
+	{
+		// Back in the head: first person again.
+		FirstPersonCamera->bUsePawnControlRotation = true;
+		FirstPersonCamera->SetRelativeLocationAndRotation(FVector(0.f, 0.f, CurrentEyeHeight), FRotator::ZeroRotator);
+		SetBodyVisibleToOwner(false);
+		bArmsInitialised = false;
+		return false;
+	}
+	const FRotator View = GetControlRotation();
+	const FRotator Yaw(0.f, View.Yaw, 0.f);
+	const FVector Pivot = GetActorLocation() + Yaw.RotateVector(FVector(0.f, OutsideViewOffset.Y, OutsideViewOffset.Z));
+	FVector Camera = Pivot - View.Vector() * OutsideViewDistance;
+	// Never through walls: pull in toward you.
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(HitmenOutsideView), false, this);
+	if (GetWorld()->SweepSingleByChannel(Hit, Pivot, Camera, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(12.f), Params))
+	{
+		Camera = Hit.Location;
+	}
+	const FVector Eye = GetCapsuleComponent()->GetComponentLocation() + FVector(0.f, 0.f, CurrentEyeHeight);
+	const float Alpha = FMath::SmoothStep(0.f, 1.f, OutsideViewAlpha);
+	FirstPersonCamera->SetWorldLocationAndRotation(FMath::Lerp(Eye, Camera, Alpha), View);
+	return true;
+}
+
+bool AHitmenPlayerCharacter::GetOutsideViewAim(FVector& OutLocation, FVector& OutDirection) const
+{
+	if (!bOutsideView || !IsLocallyControlled())
+	{
+		return false;
+	}
+	// What the crosshair covers (from the camera), shot at from the eye.
+	const FVector Camera = FirstPersonCamera->GetComponentLocation();
+	const FVector Forward = GetControlRotation().Vector();
+	const float AimRange = 100000.f;
+	FVector Target = Camera + Forward * AimRange;
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(HitmenOutsideAim), false, this);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Camera, Target, ECC_Visibility, Params))
+	{
+		Target = Hit.ImpactPoint;
+	}
+	OutLocation = GetPawnViewLocation();
+	OutDirection = (Target - OutLocation).GetSafeNormal();
+	if (OutDirection.IsNearlyZero())
+	{
+		OutDirection = Forward;
+	}
+	return true;
 }
 
 bool AHitmenPlayerCharacter::CanAct() const
