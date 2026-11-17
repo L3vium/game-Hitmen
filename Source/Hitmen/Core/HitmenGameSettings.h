@@ -84,6 +84,47 @@ public:
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="AI")
 	TSoftObjectPtr<UHitmenWeaponData> DefaultGuardWeapon;
 
+	// ---- Destruction (blasts break pieces and dig craters; each piece also has its own toggle) ----
+	/** Walls with a destructible component (and breakable walls) break. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction")
+	bool bDestroyWalls = true;
+
+	/** Cover barriers break, piece by piece. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction")
+	bool bDestroyCover = true;
+
+	/** Destructible props (crates, fences) break. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction")
+	bool bDestroyProps = true;
+
+	/** Blasts dig craters in deformable ground (terrain tiles). */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction")
+	bool bGroundCraters = true;
+
+	/** Craters kept (the oldest stay dug; new ones are refused past this, for the network and the frame time). */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction", meta=(ClampMin="0", ClampMax="256"))
+	int32 MaxCraters = 64;
+
+	/** Every explosion breaks destructible pieces within its radius times this... */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction", meta=(ClampMin="0", ClampMax="2"))
+	float BlastDestructionRadiusShare = 0.6f;
+
+	/** ...and, when it does at least MinCraterBlastDamage, digs a crater its radius times this wide... */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction", meta=(ClampMin="0", ClampMax="2"))
+	float BlastCraterRadiusShare = 0.3f;
+
+	/** ...and the crater's radius times this deep. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction", meta=(ClampMin="0", ClampMax="1"))
+	float BlastCraterDepthShare = 0.25f;
+
+	/** Weaker explosions leave the ground alone. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction", meta=(ClampMin="0"))
+	float MinCraterBlastDamage = 100.f;
+
+	/** A crater is never deeper than its radius times this (its sides stay a walkable slope). */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction", meta=(ClampMin="0.05", ClampMax="1"))
+	float CraterMaxDepthRatio = 0.3f;
+
 	// ---- Cover (guards and players crouch behind low cover) ----
 	/** Low cover gives guards slots this far apart along its faces (barriers and blocks tagged HitmenCover). */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Cover", meta=(ClampMin="30", Units="cm"))

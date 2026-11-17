@@ -1,6 +1,9 @@
 // Hitmen — hazards
 
 #include "World/Interactables/HitmenHazards.h"
+#include "World/Destruction/HitmenDestructionSubsystem.h"
+#include "World/Destruction/HitmenDestructibleComponent.h"
+#include "Core/HitmenGameSettings.h"
 #include "Hitmen.h"
 #include "GameFramework/PlayerController.h"
 #include "Data/HitmenSoundSet.h"
@@ -148,7 +151,7 @@ void AHitmenExplosiveBarrel::Explode(AController* InstigatorController)
 	}
 	bExploded = true;
 	Multicast_Exploded();
-	UHitmenCombatLibrary::Explode(this, GetActorLocation(), ExplosionRadius, ExplosionDamage, this, InstigatorController, ExplosionNoiseRadius);
+	UHitmenCombatLibrary::ExplodeWithDestruction(this, GetActorLocation(), ExplosionRadius, ExplosionDamage, this, InstigatorController, ExplosionNoiseRadius, 150000.f, Destruction);
 	SetLifeSpan(0.2f);
 }
 
@@ -198,7 +201,10 @@ void AHitmenBreakableWall::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 
 void AHitmenBreakableWall::ReceiveExplosion_Implementation(const FVector& Origin, float Radius, AActor* InstigatorActor)
 {
-	Break();
+	if (UHitmenGameSettings::Get()->bDestroyWalls)
+	{
+		Break();
+	}
 }
 
 void AHitmenBreakableWall::Break()
@@ -246,40 +252,6 @@ void AHitmenBreakableWall::PlayBreakEffects()
 		UHitmenSoundLibrary::PlayHitmenSoundAt(this, EHitmenSound::WallBreak, Center);
 	}
 	// Chunks of the wall thrown out (cosmetic, local physics, no collision with pawns), gone after a while.
-	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-	UMaterialInterface* WallMaterial = Mesh->GetMaterial(0);
-	for (int32 Index = 0; Index < DebrisCount && Cube; ++Index)
-	{
-		const FVector Spot = Center + FVector(FMath::FRandRange(-Extent.X, Extent.X), FMath::FRandRange(-Extent.Y, Extent.Y), FMath::FRandRange(-Extent.Z, Extent.Z) * 0.8f);
-		UStaticMeshComponent* Chunk = NewObject<UStaticMeshComponent>(this);
-		Chunk->SetStaticMesh(Cube);
-		if (WallMaterial)
-		{
-			Chunk->SetMaterial(0, WallMaterial);
-		}
-		Chunk->SetUsingAbsoluteLocation(true);
-		Chunk->SetUsingAbsoluteRotation(true);
-		Chunk->SetUsingAbsoluteScale(true);
-		Chunk->SetupAttachment(Mesh);
-		Chunk->RegisterComponent();
-		Chunk->SetWorldLocationAndRotation(Spot, FRotator(FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 360.f), 0.f));
-		Chunk->SetWorldScale3D(FVector(FMath::FRandRange(0.12f, 0.32f)));
-		Chunk->SetCollisionProfileName(TEXT("PhysicsActor"));
-		Chunk->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
-		Chunk->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
-		Chunk->SetCastShadow(true);
-		Chunk->SetVisibility(true);
-		Chunk->SetSimulatePhysics(true);
-		const FVector Out = (Spot - Center).GetSafeNormal() + FVector(0.f, 0.f, 0.6f);
-		Chunk->AddImpulse(Out.GetSafeNormal() * FMath::FRandRange(250.f, 650.f), NAME_None, true);
-		TWeakObjectPtr<UStaticMeshComponent> WeakChunk(Chunk);
-		FTimerHandle Handle;
-		GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [WeakChunk]()
-		{
-			if (WeakChunk.IsValid())
-			{
-				WeakChunk->DestroyComponent();
-			}
-		}), FMath::Max(0.5f, DebrisLifetime + FMath::FRandRange(-0.5f, 0.5f)), false);
-	}
+	UHitmenDestructibleComponent::SpawnDebris(this, Bounds, Mesh->GetMaterial(0), DebrisCount, DebrisLifetime);
 }
+

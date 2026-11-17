@@ -1,6 +1,7 @@
 // Hitmen — cover barrier
 
 #include "World/Cover/HitmenCoverBarrier.h"
+#include "World/Destruction/HitmenDestructibleComponent.h"
 #include "AI/HitmenCoverSubsystem.h"
 #include "Data/HitmenCoverStyle.h"
 #include "Hitmen.h"
@@ -29,6 +30,9 @@ AHitmenCoverBarrier::AHitmenCoverBarrier()
 		Pieces->SetStaticMesh(Cube.Object);
 	}
 	Tags.Add(HitmenTags::Cover);
+	bReplicates = true;
+	Destructible = CreateDefaultSubobject<UHitmenDestructibleComponent>(TEXT("Destructible"));
+	Destructible->InitDefaults(EHitmenDestructibleCategory::Cover, 40.f, 0.f);
 }
 
 float AHitmenCoverBarrier::GetCoverHeight() const
@@ -87,19 +91,46 @@ void AHitmenCoverBarrier::RebuildPieces()
 void AHitmenCoverBarrier::BeginPlay()
 {
 	Super::BeginPlay();
-	if (!HasAuthority() || !bGivesCoverSlots)
+	if (HasAuthority())
+	{
+		Destructible->OnBroken.AddUniqueDynamic(this, &AHitmenCoverBarrier::HandlePiecesBroken);
+		RegisterSlots();
+	}
+}
+
+void AHitmenCoverBarrier::HandlePiecesBroken(FVector Location)
+{
+	RegisterSlots();
+}
+
+void AHitmenCoverBarrier::RegisterSlots()
+{
+	UHitmenCoverSubsystem* Cover = UHitmenCoverSubsystem::Get(this);
+	if (!Cover || !bGivesCoverSlots)
 	{
 		return;
 	}
-	if (UHitmenCoverSubsystem* Cover = UHitmenCoverSubsystem::Get(this))
+	const float CoverHeight = GetCoverHeight();
+	const FVector Center = GetActorTransform().TransformPosition(FVector(0.f, 0.f, CoverHeight * 0.5f));
+	const FVector HalfExtent(Length * 0.5f, GetCoverDepth() * 0.5f, CoverHeight * 0.5f);
+	TArray<FHitmenCoverSlot> Slots;
+	UHitmenCoverSubsystem::MakeSlotsAlongBox(GetWorld(), FTransform(FRotator(0.f, GetActorRotation().Yaw, 0.f), Center), HalfExtent * GetActorScale3D().GetAbs(), this, Slots);
+	// A slot behind a broken piece is no cover any more.
+	const float PieceReach = Length / FMath::Max(1, Pieces->GetInstanceCount()) * 0.6f + GetCoverDepth() * 0.5f;
+	Slots.RemoveAll([this, PieceReach](const FHitmenCoverSlot& Slot)
 	{
-		const float CoverHeight = GetCoverHeight();
-		const FVector Center = GetActorTransform().TransformPosition(FVector(0.f, 0.f, CoverHeight * 0.5f));
-		const FVector HalfExtent(Length * 0.5f, GetCoverDepth() * 0.5f, CoverHeight * 0.5f);
-		TArray<FHitmenCoverSlot> Slots;
-		UHitmenCoverSubsystem::MakeSlotsAlongBox(GetWorld(), FTransform(FRotator(0.f, GetActorRotation().Yaw, 0.f), Center), HalfExtent * GetActorScale3D().GetAbs(), this, Slots);
-		Cover->Register(this, Slots);
-	}
+		for (int32 Instance = 0; Instance < Pieces->GetInstanceCount(); ++Instance)
+		{
+			FTransform Piece;
+			if (Destructible->IsPieceBroken(0, Instance) && Pieces->GetInstanceTransform(Instance, Piece, true)
+				&& FVector::Dist2D(Piece.GetLocation(), Slot.Location) < PieceReach + 60.f)
+			{
+				return true;
+			}
+		}
+		return false;
+	});
+	Cover->Register(this, Slots);
 }
 
 void AHitmenCoverBarrier::EndPlay(const EEndPlayReason::Type EndPlayReason)

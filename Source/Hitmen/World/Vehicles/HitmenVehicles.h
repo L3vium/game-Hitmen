@@ -109,6 +109,28 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Hitmen|Vehicle|Damage")
 	bool bEmptyVehicleTakesDamage = false;
 
+	/** Destroyed, it blows up like any explosive (damage, chained barrels, breaks, a crater); 0 = it just dies. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Vehicle|Destroyed", meta=(ClampMin="0", Units="cm"))
+	float DestroyedExplosionRadius = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Vehicle|Destroyed", meta=(ClampMin="0"))
+	float DestroyedExplosionDamage = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Vehicle|Destroyed", meta=(ClampMin="0", Units="cm"))
+	float DestroyedExplosionNoise = 5000.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Vehicle|Destroyed")
+	TObjectPtr<class UNiagaraSystem> DestroyedExplosionFX;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Vehicle|Destroyed", meta=(ClampMin="0.01"))
+	float DestroyedExplosionFXScale = 2.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Vehicle|Destroyed")
+	TObjectPtr<class USoundBase> DestroyedExplosionSound;
+
+	/** Every machine: the blast's fire, flash and sound. */
+	void PlayDestroyedExplosion();
+
 	UPROPERTY(ReplicatedUsing=OnRep_Driver, BlueprintReadOnly, Category="Hitmen|Vehicle")
 	TObjectPtr<AHitmenCharacterBase> Driver;
 
@@ -322,6 +344,8 @@ public:
 	virtual void Input_Look(const FVector2D& Axis) override;
 	virtual void Input_FirePressed() override;
 	virtual float GetReloadAlpha() const override;
+	/** Bullets on the armour ricochet (a sound for everyone), then the vehicle rules apply. */
+	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Hitmen|Components")
@@ -354,6 +378,87 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Juice")
 	TObjectPtr<class UNiagaraSystem> HullDustFX;
+
+	// ---- Sound (every machine: the engine, tracks and turret follow the replicated speed and aim) ----
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Hitmen|Components")
+	TObjectPtr<class UAudioComponent> EngineAudio;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Hitmen|Components")
+	TObjectPtr<class UAudioComponent> TrackAudio;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Hitmen|Components")
+	TObjectPtr<class UAudioComponent> TurretAudio;
+
+	/** Running engine (a loop): idles while someone is in, pitch and volume rise with speed. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Sound")
+	TObjectPtr<class USoundBase> EngineLoop;
+
+	/** Tracks rolling (a loop): louder with speed, silent at a stop. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Sound")
+	TObjectPtr<class USoundBase> TrackLoop;
+
+	/** Turret traverse motor (a loop) while the turret turns. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Sound")
+	TObjectPtr<class USoundBase> TurretLoop;
+
+	/** Someone gets in / out. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Sound")
+	TObjectPtr<class USoundBase> StartupSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Sound")
+	TObjectPtr<class USoundBase> ShutdownSound;
+
+	/** The breech closes: the cannon is loaded again. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Sound")
+	TObjectPtr<class USoundBase> ReloadedSound;
+
+	/** A bullet glancing off the armour. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Sound")
+	TObjectPtr<class USoundBase> RicochetSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Sound", meta=(ClampMin="0.1"))
+	FVector2D EnginePitch = FVector2D(0.75f, 1.35f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Sound", meta=(ClampMin="0"))
+	FVector2D EngineVolume = FVector2D(0.45f, 1.f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Sound", meta=(ClampMin="0"))
+	float TrackVolume = 0.9f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Sound", meta=(ClampMin="0"))
+	float TurretVolume = 0.55f;
+
+	/** The turret motor sounds above this turning speed. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Sound", meta=(ClampMin="0", Units="deg"))
+	float TurretMinYawRate = 6.f;
+
+	/** At this speed the engine and tracks are at their loudest. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Sound", meta=(ClampMin="1", Units="cm/s"))
+	float SoundTopSpeed = 700.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Sound", meta=(ClampMin="0.1"))
+	float SoundResponse = 4.f;
+
+	/** At most one ricochet sound this often. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Tank|Sound", meta=(ClampMin="0", Units="s"))
+	float RicochetInterval = 0.08f;
+
+	float SoundSpeed = 0.f;
+	float SoundYawRate = 0.f;
+	float LastSoundYaw = 0.f;
+	FVector LastSoundLocation = FVector::ZeroVector;
+	bool bSoundStarted = false;
+	bool bEngineRunning = false;
+	float LastRicochetTime = -10.f;
+	FTimerHandle ReloadSoundTimer;
+
+	void UpdateSound(float DeltaSeconds);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_Reloaded();
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_Ricochet(FVector_NetQuantize Location);
 
 	float HullKick = 0.f;
 	FRotator HullRestRotation = FRotator::ZeroRotator;

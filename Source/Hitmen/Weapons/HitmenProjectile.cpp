@@ -1,6 +1,7 @@
 // Hitmen — projectiles
 
 #include "Weapons/HitmenProjectile.h"
+#include "World/Destruction/HitmenDestructionSubsystem.h"
 #include "NavigationSystem.h"
 #include "Data/HitmenWeaponData.h"
 #include "Weapons/HitmenWeaponBase.h"
@@ -206,7 +207,7 @@ void AHitmenProjectile::Detonate()
 
 void AHitmenProjectile::OnExplode(const FVector& Origin)
 {
-	UHitmenCombatLibrary::Explode(this, Origin, ExplosionRadius, ExplosionDamage, this, GetInstigatorControllerSafe(), ExplosionNoiseRadius);
+	UHitmenCombatLibrary::ExplodeWithDestruction(this, Origin, ExplosionRadius, ExplosionDamage, this, GetInstigatorControllerSafe(), ExplosionNoiseRadius, 150000.f, Destruction);
 }
 
 void AHitmenProjectile::Multicast_Impact_Implementation(FVector_NetQuantize Location, bool bExploded)

@@ -30,7 +30,24 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
   a third-person camera behind you (`OutsideViewDistance`, `OutsideViewOffset`, `OutsideViewBlendTime` on the player),
   your body and your gun in its hand as the others see them, aim through the camera from the eye
   (`AHitmenPlayerCharacter::GetOutsideViewAim`); a row in the cheat panel.
-- `Tools/Editor/hitmen_patch_0120.py` (steps goobyr, gym_armoury, cover, cover_gym, cover_ldtest) and `Tools/Editor/hitmen_check_labels.py` (labels
+- Systemic explosions: `UHitmenCombatLibrary::Explode` / `ExplodeWithDestruction` is the one explosion: damage,
+  impulses, chained barrels, breakable walls, noise, and now destruction and craters (`FHitmenBlastDestruction`, from
+  the explosion by default: `BlastDestructionRadiusShare`, `BlastCraterRadiusShare`, `BlastCraterDepthShare`,
+  `MinCraterBlastDamage`). Tank shells, rockets, grenades, C4, barrels and a destroyed tank all go through it.
+- Destruction: `UHitmenDestructibleComponent` (category Wall / Cover / Prop, per-piece toggle, blast strength,
+  bullets, juice; instanced owners break piece by piece; replicated), `UHitmenDestructionSubsystem`,
+  `AHitmenDestructibleProp` (`BP_DestructibleCrate`, `BP_DestructibleFence`); cover barriers are destructible and
+  give up the slots of broken pieces. Switches in Project Settings -> Hitmen -> Destruction (`bDestroyWalls`,
+  `bDestroyCover`, `bDestroyProps`, `bGroundCraters`).
+- Craters: `AHitmenTerrainTile` (`BP_TerrainTile`, GeometryFramework dynamic mesh): San Lazaro's 25 heightfield tiles
+  dig, a generated dirt mound in the gym's new destruction yard; replicated crater list on the game state
+  (`MaxCraters`, `CraterMaxDepthRatio`).
+- Tank: engine, tracks and turret loops, start-up, shut-down, reload clank and ricochet sounds (synthesized,
+  `Tools/Audio/hitmen_synth_sfx.py`); a destroyed vehicle blows up like an explosive (`DestroyedExplosionRadius`,
+  `DestroyedExplosionDamage`, `DestroyedExplosionFX`, `DestroyedExplosionSound`).
+- Gym destruction yard behind the tank (dirt mound, a block wall, cover, crates, a fence).
+- `Tools/Editor/hitmen_patch_0120.py` (steps goobyr, gym_armoury, cover, cover_gym, cover_ldtest, cover_rebuild, tank_sound, destruction,
+  destruction_gym, terrain_ldtest) and `Tools/Editor/hitmen_check_labels.py` (labels
   printed on top of each other; `problems 0`).
 
 - Window vault through a low opening: a vault, climb-over or hang whose top has a lintel lower than a standing body

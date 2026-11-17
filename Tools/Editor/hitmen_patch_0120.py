@@ -255,5 +255,154 @@ if wanted("cover_rebuild"):
         les.save_current_level()
         log("cover_rebuild:", level.split("/")[-1], len(barriers), "barriers")
 
+SFX = "/Game/Vefects/Flipbook_VFX/Shared/Audio/"
+DUST_FX = VFX + "Flipbook_VFX/Shared/Particles/Dust/OneShot/NS_Dust_Directional_01_OS"
+GROUND_BLAST_FX = VFX + "Anime_Stylized_VFX/VFX/Particles/NS_Explosion_Fire_Ground"
+DESTRUCTION_FOLDER = "/Game/Hitmen/World/Destruction"
+SYNTH_FOLDER = "/Game/Hitmen/Audio/SFX/Synth"
+
+
+def import_synth(names):
+    """Tools/Audio/Synth/<name>.wav (Tools/Audio/hitmen_synth_sfx.py) into Audio/SFX/Synth."""
+    source = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Audio", "Synth")
+    if not EAL.does_directory_exist(SYNTH_FOLDER):
+        EAL.make_directory(SYNTH_FOLDER)
+    tasks = []
+    for name in names:
+        wav = os.path.join(source, name + ".wav")
+        if not os.path.isfile(wav):
+            log("WARN missing", wav, "(run Tools/Audio/hitmen_synth_sfx.py)")
+            continue
+        task = unreal.AssetImportTask()
+        task.set_editor_property("filename", wav)
+        task.set_editor_property("destination_path", SYNTH_FOLDER)
+        task.set_editor_property("destination_name", name)
+        task.set_editor_property("automated", True)
+        task.set_editor_property("replace_existing", True)
+        task.set_editor_property("save", True)
+        tasks.append(task)
+    if tasks:
+        unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
+
+
+def destructible_juice(component, debris=6):
+    hitmen_common.set_props(component, break_fx=load(DUST_FX), break_sound=load(SFX + "SFX_Shrapnel_Cue"), debris_count=debris)
+
+
+if wanted("tank_sound"):
+    # The tank's own sounds (synthesized placeholders, swap them on BP_Tank): engine, tracks, turret, start-up,
+    # shut-down, reload clank, ricochets; and it blows up like an explosive when destroyed.
+    loops = ["SW_TankEngineLoop", "SW_TankTrackLoop", "SW_TankTurretLoop"]
+    import_synth(loops + ["SW_TankStartup", "SW_TankShutdown", "SW_TankReload", "SW_Ricochet"])
+    for name in loops:
+        wave = load(SYNTH_FOLDER + "/" + name)
+        if wave:
+            wave.set_editor_property("looping", True)
+            save(wave)
+    tank = load("/Game/Hitmen/World/Vehicles/BP_Tank")
+    if tank:
+        tank_cdo = hitmen_common.cdo(tank)
+        hitmen_common.set_props(tank_cdo, engine_loop=load(SYNTH_FOLDER + "/SW_TankEngineLoop"), track_loop=load(SYNTH_FOLDER + "/SW_TankTrackLoop"),
+                                turret_loop=load(SYNTH_FOLDER + "/SW_TankTurretLoop"), startup_sound=load(SYNTH_FOLDER + "/SW_TankStartup"),
+                                shutdown_sound=load(SYNTH_FOLDER + "/SW_TankShutdown"), reloaded_sound=load(SYNTH_FOLDER + "/SW_TankReload"),
+                                ricochet_sound=load(SYNTH_FOLDER + "/SW_Ricochet"), destroyed_explosion_fx=load(GROUND_BLAST_FX),
+                                destroyed_explosion_sound=load(SFX + "SFX_ExplosionFire"))
+        unreal.BlueprintEditorLibrary.compile_blueprint(tank)
+        save(tank)
+    log("tank_sound: 7 synth sounds on BP_Tank, destroyed explosion")
+
+if wanted("destruction"):
+    # Destructible props (crate, fence), the cover barrier's juice, the terrain tile Blueprint.
+    def make_prop(name, scale, material, bullets, debris):
+        prop_bp = load(DESTRUCTION_FOLDER + "/" + name) or hitmen_common.make_blueprint(name, DESTRUCTION_FOLDER, unreal.HitmenDestructibleProp)
+        prop_cdo = hitmen_common.cdo(prop_bp)
+        mesh = prop_cdo.get_editor_property("mesh")
+        mesh.set_editor_property("relative_scale3d", unreal.Vector(*scale))
+        mesh.set_material(0, load("/Game/Hitmen/Materials/Instances/" + material))
+        destructible = prop_cdo.get_editor_property("destructible")
+        destructible_juice(destructible, debris)
+        hitmen_common.set_props(destructible, bullet_health=bullets)
+        unreal.BlueprintEditorLibrary.compile_blueprint(prop_bp)
+        save(prop_bp)
+    make_prop("BP_DestructibleCrate", (1.0, 1.0, 1.0), "MI_Wood", 60.0, 8)
+    make_prop("BP_DestructibleFence", (3.0, 0.08, 1.2), "MI_Metal", 40.0, 6)
+    barrier = load("/Game/Hitmen/World/Cover/BP_CoverBarrier")
+    if barrier:
+        destructible_juice(hitmen_common.cdo(barrier).get_editor_property("destructible"), 4)
+        unreal.BlueprintEditorLibrary.compile_blueprint(barrier)
+        save(barrier)
+    tile_bp = load(DESTRUCTION_FOLDER + "/BP_TerrainTile") or hitmen_common.make_blueprint("BP_TerrainTile", DESTRUCTION_FOLDER, unreal.HitmenTerrainTile)
+    hitmen_common.set_props(hitmen_common.cdo(tile_bp), patch_material=load("/Game/Hitmen/Materials/Instances/MI_Grid_Sand"))
+    unreal.BlueprintEditorLibrary.compile_blueprint(tile_bp)
+    save(tile_bp)
+    log("destruction: BP_DestructibleCrate, BP_DestructibleFence, BP_TerrainTile, cover juice")
+
+
+def place(cls_path, loc, yaw=0.0, folder="Gym/Destruction", label=None):
+    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    asset = load(cls_path)
+    actor = eas.spawn_actor_from_class(asset.generated_class(), unreal.Vector(*loc), unreal.Rotator(pitch=0, yaw=yaw, roll=0)) if asset else None
+    if actor:
+        actor.set_folder_path(folder)
+        if label:
+            actor.set_actor_label(label)
+    return actor
+
+
+if wanted("destruction_gym"):
+    # Gym destruction yard behind the tank: a dirt mound to dig, a wall that breaks block by block, cover, crates, a fence.
+    import hitmen_levels
+    importlib.reload(hitmen_levels)
+    les, eas = editor_subsystems()
+    les.load_level("/Game/Hitmen/Maps/L_Gym")
+    if any(isinstance(a, unreal.HitmenTerrainTile) for a in eas.get_all_level_actors()):
+        log("destruction_gym: already there")
+    else:
+        mound = place(DESTRUCTION_FOLDER + "/BP_TerrainTile", (2950, 1650, 0), label="DirtMound")
+        if mound:
+            mound.set_editor_property("patch_size", unreal.Vector2D(1100, 650))
+            mound.set_editor_property("mound_slope", 250.0)
+        block_wall = place_barrier((3300, 1450, 100), 90, 400, "Jersey", "Gym/Destruction", "BreakableBlockWall")
+        if block_wall:
+            block_wall.set_editor_property("height", 300.0)
+            block_wall.set_editor_property("gives_cover_slots", False)
+            block_wall.rebuild_pieces()
+            block_wall.get_editor_property("destructible").set_editor_property("category", unreal.HitmenDestructibleCategory.WALL)
+        place_barrier((2650, 1500, 100), 90, 300, "Sandbags", "Gym/Destruction", "YardCover")
+        place(DESTRUCTION_FOLDER + "/BP_DestructibleCrate", (2900, 1800, 150), 10, label="Crate1")
+        place(DESTRUCTION_FOLDER + "/BP_DestructibleCrate", (3020, 1820, 150), -15, label="Crate2")
+        place(DESTRUCTION_FOLDER + "/BP_DestructibleCrate", (2960, 1810, 250), 5, label="Crate3")
+        place(DESTRUCTION_FOLDER + "/BP_DestructibleFence", (3000, 1420, 160), 0, label="Fence")
+        hitmen_levels.label(2950, 1300, 220, "DESTRUCTION  tank, rockets, C4: walls, cover, crates, craters", 30)
+        les.save_current_level()
+        log("destruction_gym: mound, block wall, cover, 3 crates, fence")
+
+if wanted("terrain_ldtest"):
+    # San Lazaro's heightfield tiles become terrain tiles (same mesh, materials, tags): blasts dig craters into them.
+    les, eas = editor_subsystems()
+    les.load_level("/Game/Hitmen/Maps/L_LDTest")
+    tile_bp = load(DESTRUCTION_FOLDER + "/BP_TerrainTile")
+    old_tiles = [a for a in eas.get_all_level_actors() if isinstance(a, unreal.StaticMeshActor) and a.actor_has_tag("HitmenTerrain")]
+    done = 0
+    for actor in old_tiles:
+        smc = actor.static_mesh_component
+        mesh = smc.get_editor_property("static_mesh")
+        if not mesh:
+            continue
+        tile = eas.spawn_actor_from_class(tile_bp.generated_class(), actor.get_actor_location(), actor.get_actor_rotation())
+        tile.set_actor_scale3d(actor.get_actor_scale3d())
+        ground = tile.get_editor_property("ground")
+        ground.set_static_mesh(mesh)
+        for index, material in enumerate(smc.get_editor_property("override_materials")):
+            if material:
+                ground.set_material(index, material)
+        tile.tags = list(actor.tags)
+        tile.set_folder_path(actor.get_folder_path())
+        tile.set_actor_label(actor.get_actor_label())
+        eas.destroy_actor(actor)
+        done += 1
+    les.save_current_level()
+    log("terrain_ldtest:", done, "heightfield tiles are terrain tiles")
+
 for line in LOG:
     print(line)

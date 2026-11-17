@@ -33,6 +33,24 @@ viewport looks at, snapped to the grid set at the top (50 cm), in the outliner f
 - **Checks**: **Rebuild navmesh** (save the map when it is done), **Check reach** and **Check doors** print to the Output
   Log and must end with `problems 0`.
 
+## Destruction (walls, cover, props, craters)
+
+Every explosion breaks and digs the same way (Project Settings -> Hitmen -> Destruction: the shares, the switches per
+kind: walls, cover, props, craters).
+
+- **Make something breakable**: add a **Hitmen Destructible** component to a replicated actor (or use
+  `AHitmenDestructibleProp`: duplicate `BP_DestructibleCrate` in `/Game/Hitmen/World/Destruction` and change its mesh).
+  Set **Category**, **Break Damage** (how strong a blast must be), **Bullet Health** (0 = only blasts), the juice
+  (**Break FX**, **Break Sound**, **Debris Count**). Built from instanced meshes, it breaks piece by piece. **Destructible**
+  off keeps that one piece whole.
+- **A breakable wall of blocks**: a cover barrier (LD tab, Cover 115) with **Height** 300, **Gives Cover Slots** off and
+  its Destructible **Category** Wall.
+- **Ground that digs**: a `BP_TerrainTile`. With a **Ground** mesh it is a heightfield tile (San Lazaro's are); without,
+  it is a dirt mound (**Patch Size**, **Mound Height**, **Patch Material**). **Allow Craters** off for a tile that must
+  stay. Craters never go deeper than the mound or a walkable slope.
+- **A blast of its own**: on a projectile or a barrel, untick **Destruction -> From Explosion** and set its radius,
+  strength and crater.
+
 ## Texts and languages (translation sheet)
 
 Every text the player reads lives in `Content/Hitmen/Localization/HitmenText.csv`: one row per text, the columns

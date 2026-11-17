@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "World/Destruction/HitmenDestructionTypes.h"
 #include "GameFramework/GameStateBase.h"
 #include "Core/HitmenTypes.h"
 #include "HitmenGameState.generated.h"
@@ -182,6 +183,14 @@ protected:
 	int32 NextTeamId = 0;
 
 	UFUNCTION() void OnRep_Lobby();
+
+	UPROPERTY(ReplicatedUsing=OnRep_Craters)
+	TArray<FHitmenCrater> Craters;
+
+	UFUNCTION() void OnRep_Craters();
+
+	/** Craters already dug on this machine. */
+	int32 AppliedCraters = 0;
 	UFUNCTION() void OnRep_MatchPhase();
 
 public:
@@ -192,6 +201,11 @@ public:
 	/** Every machine (BP_GameState): someone died (kill feed sounds, stings). */
 	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
 	void Juice_OnCharacterKilled(AHitmenCharacterBase* Victim, AActor* Killer, bool bHeadshot);
+
+	/** Server: a crater is dug (replicated: every machine digs it, late joiners too). Refused past MaxCraters. */
+	void AddCrater(const FHitmenCrater& Crater);
+
+	const TArray<FHitmenCrater>& GetCraters() const { return Craters; }
 
 	/** Server: Juice_OnCharacterKilled on every machine. */
 	UFUNCTION(NetMulticast, Unreliable)

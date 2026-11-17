@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "World/Destruction/HitmenDestructionTypes.h"
 #include "GameFramework/Actor.h"
 #include "Core/HitmenTypes.h"
 #include "HitmenProjectile.generated.h"
@@ -70,6 +71,10 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Hitmen|Projectile|Explosion", meta=(ClampMin="0", Units="cm"))
 	float ExplosionNoiseRadius = 4500.f;
+
+	/** What the blast breaks (walls, cover, props) and digs (a crater in deformable ground). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Hitmen|Projectile|Explosion")
+	FHitmenBlastDestruction Destruction;
 
 	/** Status applied to a pawn hit directly (sleep dart). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Hitmen|Projectile|Status")

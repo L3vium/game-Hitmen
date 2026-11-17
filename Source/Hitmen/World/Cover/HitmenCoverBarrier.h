@@ -44,6 +44,16 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Hitmen|Components")
 	TObjectPtr<UInstancedStaticMeshComponent> Pieces;
 
+	/** Blasts break it piece by piece (category Cover: its toggle and Project Settings -> Hitmen -> Destruction). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Hitmen|Components")
+	TObjectPtr<class UHitmenDestructibleComponent> Destructible;
+
+	/** Server: the cover slots again, without the broken pieces. */
+	UFUNCTION()
+	void HandlePiecesBroken(FVector Location);
+
+	void RegisterSlots();
+
 	/** The look (DA_CoverStyle_*): piece mesh, material, spacing, default height and depth. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Cover")
 	TObjectPtr<UHitmenCoverStyle> Style;
