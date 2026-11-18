@@ -5,6 +5,8 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-18
+
 ### Added
 - `UHitmenGameEventSubsystem`: gameplay broadcasts kills, VIP delivery and VIP carrier changes and asks for the damage
   policy and the rules; game modes bind them (`BindGameEvents`). No gameplay code calls a game mode any more. The
