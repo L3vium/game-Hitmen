@@ -237,6 +237,24 @@ bool AHitmenAIController::IsAlarming(const AActor* Actor) const
 		|| (Movement->IsCrouching() && HitmenCharacter->GetVelocity().Size2D() > 50.f));
 }
 
+void AHitmenAIController::GetSightElevationLimits(const AActor* Target, float& OutUp, float& OutDown) const
+{
+	OutDown = MaxSightElevationDown;
+	OutUp = MaxSightElevationUp;
+	const EHitmenAlertState State = Alert ? Alert->GetAlertState() : EHitmenAlertState::Unaware;
+	if (State == EHitmenAlertState::Unaware || State == EHitmenAlertState::Suspicious)
+	{
+		return;
+	}
+	OutUp = AlertedSightElevationUp;
+	const UBlackboardComponent* BB = GetBlackboardComponent();
+	if (State == EHitmenAlertState::Combat && BB && Target && BB->GetValueAsObject(HitmenBBKeys::TargetActor) == Target)
+	{
+		OutUp = 90.f;
+		OutDown = 90.f;
+	}
+}
+
 float AHitmenAIController::GetSightRateScale(const AActor* Actor) const
 {
 	const APawn* Self = GetPawn();
@@ -250,8 +268,18 @@ float AHitmenAIController::GetSightRateScale(const AActor* Actor) const
 	// Focal vision fills at full rate, the edge of the view slower.
 	const FVector ToActor = (Actor->GetActorLocation() - Eye).GetSafeNormal();
 	const float Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(View.Vector(), ToActor), -1.f, 1.f)));
-	const float AngleScale = Angle <= FocalVisionHalfAngle ? 1.f
+	float AngleScale = Angle <= FocalVisionHalfAngle ? 1.f
 		: FMath::GetMappedRangeValueClamped(FVector2D(FocalVisionHalfAngle, FMath::Max(PeripheralVisionHalfAngle, FocalVisionHalfAngle + 1.f)), FVector2D(1.f, PeripheralRateMultiplier), Angle);
+	// Above its eye line it notices slower (it rarely looks up).
+	float MaxUp, MaxDown;
+	GetSightElevationLimits(Actor, MaxUp, MaxDown);
+	const FVector ToActorRaw = Actor->GetActorLocation() - Eye;
+	const float Elevation = FMath::RadiansToDegrees(FMath::Atan2(ToActorRaw.Z, ToActorRaw.Size2D()));
+	if (Elevation > UpwardFocalElevation && MaxUp < 90.f)
+	{
+		AngleScale *= FMath::GetMappedRangeValueClamped(FVector2D(UpwardFocalElevation, FMath::Max(MaxUp, UpwardFocalElevation + 1.f)),
+			FVector2D(1.f, UpwardRateMultiplier), Elevation);
+	}
 	// How much of the body is in view: head, chest and pelvis.
 	float Visible = 1.f;
 	if (const ACharacter* SeenCharacter = Cast<ACharacter>(Actor); SeenCharacter && SeenCharacter->GetMesh())

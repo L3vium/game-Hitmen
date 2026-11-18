@@ -34,6 +34,9 @@ public:
 	/** bShown: drawn at all; bGhost: the ghost body (players' view) instead of the orb (watchers' view). */
 	void SetPresentation(bool bShown, bool bGhost);
 
+	/** Ticks only while drawn or carrying proximity voice. */
+	void RefreshTickEnabled();
+
 	/** Proximity voice: this watcher's voice comes from the avatar (heard around it, Attenuation) or not at all from
 	 *  here (bProximity off: the voice is not positioned). */
 	void SetVoice(bool bProximity, USoundAttenuation* Attenuation);

@@ -338,6 +338,15 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
 	void Juice_OnSpinUp(bool bStarted);
 
+	/** Server: the barrels spin (or stop); everyone but the shooter plays Juice_OnSpinUp from it. */
+	UPROPERTY(ReplicatedUsing=OnRep_Spinning)
+	bool bSpinning = false;
+
+	UFUNCTION()
+	void OnRep_Spinning();
+
+	void SetSpinning(bool bNewSpinning);
+
 	/** The weapon became a world pickup (true) or was picked up (false). */
 	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
 	void Juice_OnDropped(bool bDropped);

@@ -1,6 +1,8 @@
 // Hitmen — base game mode
 
 #include "Framework/HitmenGameModeBase.h"
+#include "Framework/HitmenGameEventSubsystem.h"
+#include "Online/HitmenGameSession.h"
 #include "Framework/HitmenGameState.h"
 #include "Framework/HitmenPlayerState.h"
 #include "Framework/HitmenPlayerController.h"
@@ -19,7 +21,39 @@ AHitmenGameModeBase::AHitmenGameModeBase()
 	PlayerControllerClass = AHitmenPlayerController::StaticClass();
 	HUDClass = AHitmenHUD::StaticClass();
 	SpectatorClass = AHitmenSpectatorPawn::StaticClass();
+	GameSessionClass = AHitmenGameSession::StaticClass();
 	bUseSeamlessTravel = true;
+}
+
+void AHitmenGameModeBase::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+	if (UHitmenGameEventSubsystem* Events = UHitmenGameEventSubsystem::Get(this))
+	{
+		BindGameEvents(*Events);
+	}
+}
+
+void AHitmenGameModeBase::BindGameEvents(UHitmenGameEventSubsystem& Events)
+{
+	Events.DamagePolicy.BindUObject(this, &AHitmenGameModeBase::CanDamage);
+	Events.OnCharacterKilled.AddUObject(this, &AHitmenGameModeBase::OnCharacterKilled);
+}
+
+void AHitmenGameModeBase::StartPlay()
+{
+	Super::StartPlay();
+	// Clients read the rules from the game state (the map is known by now).
+	if (AHitmenGameState* GS = GetGameState<AHitmenGameState>())
+	{
+		GS->SetMatchRules(GetRules());
+		// The online room follows the match phase.
+		if (AHitmenGameSession* Session = Cast<AHitmenGameSession>(GameSession))
+		{
+			GS->OnMatchPhaseChanged.AddUniqueDynamic(Session, &AHitmenGameSession::HandleMatchPhaseChanged);
+			Session->HandleMatchPhaseChanged(GS->GetMatchPhase());
+		}
+	}
 }
 
 void AHitmenGameModeBase::PostLogin(APlayerController* NewPlayer)
@@ -109,6 +143,11 @@ void AHitmenGameModeBase::OnCharacterKilled(AHitmenCharacterBase* Victim, AContr
 		}
 	}
 	Juice_OnCharacterKilled(Victim, Killer, bHeadshot);
+	// The game mode only exists on the server: the juice everyone sees and hears goes through the game state.
+	if (AHitmenGameState* GS = GetGameState<AHitmenGameState>())
+	{
+		GS->Multicast_CharacterKilled(Victim, Killer ? Killer->GetPawn() : DamageCauser, bHeadshot);
+	}
 }
 
 void AHitmenGameModeBase::EnsurePlayerName(AHitmenPlayerState* PlayerState) const

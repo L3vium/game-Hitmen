@@ -91,8 +91,8 @@ if wanted("sounds"):
         S.KNIFE_WHOOSH: (SFX + "SFX_SlashClassic", 0.55),
         S.WALL_BREAK: (SFX + "SFX_Shrapnel_Cue", 1.0),
         S.BODY_BURN: (SFX + "SFX_FireBurst_01", 0.8),
-        S.HAMSTER_SQUEAK: (SYNTH_FOLDER + "/SW_HamsterSqueak_01", 0.45),
-        S.HAMSTER_BITE: (SFX + "SFX_Impact_01", 0.35),
+        S.GOOBYR_SQUEAK: (SYNTH_FOLDER + "/SW_HamsterSqueak_01", 0.45),
+        S.GOOBYR_BITE: (SFX + "SFX_Impact_01", 0.35),
         S.DASH: (ANIME_AUDIO + "SFX_Dash_Cue", 0.6),
         S.BLINK_ARRIVE: (SFX + "SFX_ImpactMagic_Cue", 0.45),
     }

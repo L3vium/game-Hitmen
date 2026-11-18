@@ -5,7 +5,7 @@
 #include "Components/HitmenMapMarkerComponent.h"
 #include "Components/HitmenBodyCarryComponent.h"
 #include "Characters/HitmenCharacterBase.h"
-#include "Framework/HitmenMatchGameMode.h"
+#include "Framework/HitmenGameEventSubsystem.h"
 #include "Framework/HitmenPlayerState.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -183,9 +183,9 @@ void AHitmenRetrievalPoint::Interact_Implementation(AActor* Interactor)
 		return;
 	}
 	LastInteractTime = GetWorld()->GetTimeSeconds();
-	if (AHitmenMatchGameMode* GM = GetWorld()->GetAuthGameMode<AHitmenMatchGameMode>())
+	if (UHitmenGameEventSubsystem* Events = UHitmenGameEventSubsystem::Get(this))
 	{
-		GM->OnVIPDelivered(Pawn, this);
+		Events->OnVIPDelivered.Broadcast(Pawn, this);
 	}
 }
 

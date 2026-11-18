@@ -4,6 +4,7 @@
 #include "Core/HitmenText.h"
 #include "Data/HitmenSoundSet.h"
 #include "Characters/HitmenNPC.h"
+#include "Characters/HitmenGoobyr.h"
 #include "Interaction/HitmenInteractable.h"
 #include "Components/HitmenMeleeComponent.h"
 #include "Characters/HitmenCharacterBase.h"
@@ -104,9 +105,22 @@ void UHitmenInteractionComponent::UpdateFocusTarget()
 		return;
 	}
 
+	// A Goobyr hanging on you comes first: F tears it off.
+	if (AHitmenGoobyr* Goobyr = AHitmenGoobyr::FindClingingTo(Pawn))
+	{
+		SetFocus(Goobyr, IHitmenInteractable::Execute_GetInteractionText(Goobyr, Pawn));
+		return;
+	}
+
 	// Stealth kill takes priority (a keycard carrier is pickpocketed first: the kill comes after).
 	if (const UHitmenMeleeComponent* Melee = Pawn->FindComponentByClass<UHitmenMeleeComponent>())
 	{
+		// Falling onto (or standing on a ledge over) an unaware NPC: takedown from above.
+		if (AActor* Below = Melee->FindAirTakedownTarget())
+		{
+			SetFocus(Below, HITMEN_TEXT("Hitmen.AirTakedown", "Takedown from above"));
+			return;
+		}
 		if (AActor* Victim = Melee->FindStealthKillTarget())
 		{
 			const AHitmenNPC* NPC = Cast<AHitmenNPC>(Victim);
@@ -216,6 +230,11 @@ bool UHitmenInteractionComponent::TryInteract()
 	{
 		return false;
 	}
+	if (AHitmenGoobyr* Goobyr = Cast<AHitmenGoobyr>(FocusedActor.Get()); Goobyr && IHitmenInteractable::Execute_CanInteract(Goobyr, Pawn))
+	{
+		Server_Interact(Goobyr);
+		return true;
+	}
 	if (const AHitmenNPC* NPC = Cast<AHitmenNPC>(FocusedActor.Get()); NPC && NPC->CanBePickpocketedBy(Pawn))
 	{
 		Server_Interact(FocusedActor.Get());
@@ -223,7 +242,7 @@ bool UHitmenInteractionComponent::TryInteract()
 	}
 	if (UHitmenMeleeComponent* Melee = Pawn->FindComponentByClass<UHitmenMeleeComponent>())
 	{
-		if (Melee->TryStealthKill())
+		if (Melee->TryAirTakedown() || Melee->TryStealthKill())
 		{
 			return true;
 		}

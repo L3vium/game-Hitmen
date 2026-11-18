@@ -1,6 +1,8 @@
 // Hitmen — game state
 
 #include "Framework/HitmenGameState.h"
+#include "World/Destruction/HitmenDestructionSubsystem.h"
+#include "Core/HitmenGameSettings.h"
 #include "Core/HitmenText.h"
 #include "Framework/HitmenPlayerState.h"
 #include "Characters/HitmenCharacterBase.h"
@@ -14,6 +16,8 @@ void AHitmenGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AHitmenGameState, Teams);
+	DOREPLIFETIME(AHitmenGameState, Craters);
+	DOREPLIFETIME(AHitmenGameState, MatchRules);
 	DOREPLIFETIME(AHitmenGameState, LobbySettings);
 	DOREPLIFETIME(AHitmenGameState, RoomCode);
 	DOREPLIFETIME(AHitmenGameState, MatchPhase);
@@ -199,9 +203,35 @@ void AHitmenGameState::OnRep_Lobby()
 	NotifyLobbyChanged();
 }
 
+void AHitmenGameState::Multicast_CharacterKilled_Implementation(AHitmenCharacterBase* Victim, AActor* Killer, bool bHeadshot)
+{
+	Juice_OnCharacterKilled(Victim, Killer, bHeadshot);
+}
+
+void AHitmenGameState::AddCrater(const FHitmenCrater& Crater)
+{
+	if (!HasAuthority() || Craters.Num() >= UHitmenGameSettings::Get()->MaxCraters)
+	{
+		return;
+	}
+	Craters.Add(Crater);
+	OnRep_Craters();
+	ForceNetUpdate();
+}
+
+void AHitmenGameState::OnRep_Craters()
+{
+	UHitmenDestructionSubsystem* Destruction = UHitmenDestructionSubsystem::Get(this);
+	for (; Destruction && AppliedCraters < Craters.Num(); ++AppliedCraters)
+	{
+		Destruction->ApplyCrater(Craters[AppliedCraters]);
+	}
+}
+
 void AHitmenGameState::OnRep_MatchPhase()
 {
 	OnMatchPhaseChanged.Broadcast(MatchPhase);
+	Juice_OnMatchPhaseChanged(MatchPhase);
 	const EHitmenMatchPhase Phase = MatchPhase;
 	ForEachLocalUI([Phase](UHitmenUIEventSubsystem& UI) { UI.BroadcastPhase(Phase); });
 }

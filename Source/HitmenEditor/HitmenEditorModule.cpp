@@ -4,6 +4,9 @@
 #include "Modules/ModuleManager.h"
 #include "Framework/Docking/TabManager.h"
 #include "HitmenLDTools.h"
+#include "HitmenContentTools.h"
+#include "World/Cover/HitmenCoverBarrier.h"
+#include "Hitmen.h"
 #include "Styling/AppStyle.h"
 #include "ToolMenus.h"
 #include "Widgets/Docking/SDockTab.h"
@@ -90,6 +93,9 @@ namespace HitmenLDPanel
 			{ LOCTEXT("Step", "Step 50"), LOCTEXT("StepTip", "A block you walk or jump onto (50 cm)."), [] { StampBlock(EHitmenLDMetric::Step); } },
 			{ LOCTEXT("Vault", "Vault 110"), LOCTEXT("VaultTip", "A block you vault (110 cm)."), [] { StampBlock(EHitmenLDMetric::Vault); } },
 			{ LOCTEXT("Climb", "Climb 240"), LOCTEXT("ClimbTip", "A block you grab and climb onto (240 cm)."), [] { StampBlock(EHitmenLDMetric::Climb); } },
+			{ LOCTEXT("CoverBarrier", "Cover 115"), LOCTEXT("CoverBarrierTip", "A low cover barrier (115 cm): a crouched body hides behind it, guards fight from it, it can be vaulted. Pick its Style (DA_CoverStyle_*) and Length in Details."),
+				[] { UClass* Barrier = LoadClass<AActor>(nullptr, TEXT("/Game/Hitmen/World/Cover/BP_CoverBarrier.BP_CoverBarrier_C"));
+					UHitmenLDTools::StampActor(Barrier ? Barrier : AHitmenCoverBarrier::StaticClass(), Grid); } },
 			{ LOCTEXT("Reach", "Out of reach 300"), LOCTEXT("ReachTip", "A wall out of reach (300 cm): needs a ladder, a crate or an ability."), [] { StampBlock(EHitmenLDMetric::OutOfReach); } },
 			{ LOCTEXT("Wall", "Wall"), LOCTEXT("WallTip", "A 6 m wall; add openings in Details."), [] { UHitmenLDTools::StampActor(AHitmenLDWall::StaticClass(), Grid); } },
 			{ LOCTEXT("WallDoor", "Wall + door"), LOCTEXT("WallDoorTip", "A wall with a door in its middle."), [] { StampWall(EHitmenLDOpeningType::Door); } },
@@ -100,8 +106,11 @@ namespace HitmenLDPanel
 			{ LOCTEXT("Duct", "Vent duct"), LOCTEXT("DuctTip", "A crawl duct along a spline, a hatch at each end."), [] { UHitmenLDTools::StampActor(AHitmenLDVentDuct::StaticClass(), Grid); } },
 		};
 		const TArray<FEntry> Pcg = {
-			{ LOCTEXT("Cover", "Cover line"), LOCTEXT("CoverTip", "A spline of vault-height cover with climb blocks (PCG_Hitmen_CoverLine). Edit the spline, then Generate."),
-				[] { UHitmenLDTools::StampActor(AHitmenLDPCGLine::StaticClass(), Grid, TEXT("/Game/Hitmen/PCG/PCG_Hitmen_CoverLine.PCG_Hitmen_CoverLine")); } },
+			{ LOCTEXT("Cover", "Cover line"), LOCTEXT("CoverTip", "A spline of low cover (115 cm, guards use it) with climb blocks (PCG_Hitmen_CoverLine). Edit the spline, then Generate."),
+				[] { if (AActor* Line = UHitmenLDTools::StampActor(AHitmenLDPCGLine::StaticClass(), Grid, TEXT("/Game/Hitmen/PCG/PCG_Hitmen_CoverLine.PCG_Hitmen_CoverLine")))
+					{
+						Line->Tags.AddUnique(HitmenTags::Cover);
+					} } },
 			{ LOCTEXT("Rocks", "Rock line"), LOCTEXT("RocksTip", "A parkour line of rocks at the gym metrics (PCG_Hitmen_Rocks). Edit the spline, then Generate."),
 				[] { UHitmenLDTools::StampActor(AHitmenLDPCGLine::StaticClass(), Grid, TEXT("/Game/Hitmen/PCG/PCG_Hitmen_Rocks.PCG_Hitmen_Rocks")); } },
 			{ LOCTEXT("Generate", "Generate selected"), LOCTEXT("GenerateTip", "Runs the PCG of the selected PCG lines and buildings (Dress Roof on)."), [] { UHitmenLDTools::GenerateSelectedPCG(); } },
@@ -127,6 +136,10 @@ namespace HitmenLDPanel
 			{ LOCTEXT("Bake", "Bake selected"), LOCTEXT("BakeTip", "Turns the selected LD structures into plain static mesh actors (fixtures stay)."), [] { UHitmenLDTools::BakeSelected(); } },
 			{ LOCTEXT("Nav", "Rebuild navmesh"), LOCTEXT("NavTip", "Rebuilds the navmesh of the open map (save the map when it is done)."), [] { UHitmenLDTools::RebuildNavigation(); } },
 			{ LOCTEXT("CheckReach", "Check reach"), LOCTEXT("CheckTip", "hitmen_check_reach.py: every door walkable, every loot / NPC / retrieval point reachable (Output Log)."), [] { UHitmenLDTools::RunToolScript(TEXT("hitmen_check_reach.py")); } },
+			{ LOCTEXT("MapFloors", "Detect floors + map"), LOCTEXT("MapFloorsTip", "Proposes the map's floors from the open level (DA_Map Floors) and bakes every floor image of the minimap / pause map. Adjust the floors in the DA_Map, then Generate map."),
+				[] { UHitmenContentTools::GenerateMapForEditorLevel(true); } },
+			{ LOCTEXT("MapGenerate", "Generate map"), LOCTEXT("MapGenerateTip", "Bakes every floor image of the open level's map with its current floors (after adjusting them in the DA_Map)."),
+				[] { UHitmenContentTools::GenerateMapForEditorLevel(false); } },
 			{ LOCTEXT("Doors", "Check doors"), LOCTEXT("DoorsTip", "hitmen_check_doors.py: every door fills its opening (Output Log)."), [] { UHitmenLDTools::RunToolScript(TEXT("hitmen_check_doors.py")); } },
 		};
 

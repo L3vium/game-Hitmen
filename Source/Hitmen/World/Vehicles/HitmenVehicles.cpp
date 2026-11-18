@@ -1,6 +1,7 @@
 // Hitmen — vehicles
 
 #include "World/Vehicles/HitmenVehicles.h"
+#include "Weapons/HitmenCombatLibrary.h"
 #include "Core/HitmenText.h"
 #include "NiagaraFunctionLibrary.h"
 #include "Core/HitmenGameSettings.h"
@@ -8,9 +9,11 @@
 #include "Data/HitmenSoundSet.h"
 #include "Characters/HitmenPlayerCharacter.h"
 #include "Components/PointLightComponent.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundAttenuation.h"
 #include "Characters/HitmenCharacterBase.h"
 #include "Components/HitmenHealthComponent.h"
-#include "Framework/HitmenGameModeBase.h"
+#include "Framework/HitmenGameEventSubsystem.h"
 #include "Weapons/HitmenProjectile.h"
 #include "AI/HitmenAISubsystem.h"
 #include "Hitmen.h"
@@ -275,8 +278,7 @@ float AHitmenVehiclePawn::TakeDamage(float DamageAmount, FDamageEvent const& Dam
 	}
 	if (Driver)
 	{
-		const AHitmenGameModeBase* GM = GetWorld()->GetAuthGameMode<AHitmenGameModeBase>();
-		if (GM && !GM->CanDamage(InstigatorActor, this))
+		if (!UHitmenGameEventSubsystem::CanDamage(this, InstigatorActor, this))
 		{
 			return 0.f;
 		}
@@ -336,15 +338,45 @@ void AHitmenVehiclePawn::OnVehicleDestroyed()
 	bVehicleDestroyed = true;
 	bFiring = false;
 	Exit();
+	PlayDestroyedExplosion();
 	Juice_OnDestroyed();
+	if (DestroyedExplosionRadius > 0.f && DestroyedExplosionDamage > 0.f)
+	{
+		// Like any explosive: damage, impulses, chained barrels, broken walls and cover, a crater.
+		UHitmenCombatLibrary::Explode(this, GetActorLocation(), DestroyedExplosionRadius, DestroyedExplosionDamage, this, nullptr, DestroyedExplosionNoise);
+	}
 }
 
 void AHitmenVehiclePawn::OnRep_VehicleDestroyed()
 {
 	if (bVehicleDestroyed)
 	{
+		PlayDestroyedExplosion();
 		Juice_OnDestroyed();
 	}
+}
+
+void AHitmenVehiclePawn::PlayDestroyedExplosion()
+{
+	if (GetNetMode() == NM_DedicatedServer || DestroyedExplosionRadius <= 0.f)
+	{
+		return;
+	}
+	const FVector Location = GetActorLocation() + FVector(0.f, 0.f, 80.f);
+	if (DestroyedExplosionFX)
+	{
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, DestroyedExplosionFX, Location, FRotator::ZeroRotator, FVector(DestroyedExplosionFXScale));
+	}
+	if (DestroyedExplosionSound)
+	{
+		UHitmenSoundLibrary::PlaySoundInSpace(this, DestroyedExplosionSound, Location, EHitmenSoundSpace::Gunshot);
+	}
+	else
+	{
+		UHitmenSoundLibrary::PlayHitmenSoundAt(this, EHitmenSound::Explosion, Location);
+	}
+	AHitmenFlashBurst::SpawnBurst(GetWorld(), Location, UHitmenGameSettings::Get()->FlashMaterial.LoadSynchronous(), FLinearColor(1.f, 0.55f, 0.2f),
+		DestroyedExplosionRadius * 0.2f, DestroyedExplosionRadius * 0.8f, 0.25f, 0.f, 0.f);
 }
 
 void AHitmenVehiclePawn::HandleDriverHealthChanged(UHitmenHealthComponent* HealthComponent, float NewHealth, float Delta, AActor* DamageInstigator)
@@ -579,6 +611,20 @@ AHitmenTank::AHitmenTank()
 
 	bUseControllerRotationYaw = false;
 
+	EngineAudio = CreateDefaultSubobject<UAudioComponent>(TEXT("EngineAudio"));
+	EngineAudio->SetupAttachment(Collision);
+	EngineAudio->bAutoActivate = false;
+	TrackAudio = CreateDefaultSubobject<UAudioComponent>(TEXT("TrackAudio"));
+	TrackAudio->SetupAttachment(Collision);
+	TrackAudio->bAutoActivate = false;
+	TurretAudio = CreateDefaultSubobject<UAudioComponent>(TEXT("TurretAudio"));
+	TurretAudio->SetupAttachment(Turret);
+	TurretAudio->bAutoActivate = false;
+
+	// Blown up, it goes like a big explosive.
+	DestroyedExplosionRadius = 800.f;
+	DestroyedExplosionDamage = 200.f;
+
 	// Armored hull: bullets barely scratch it, the crew is well protected.
 	DriverDamageShare = 0.05f;
 	PointDamageMultiplier = 0.05f;
@@ -714,6 +760,87 @@ void AHitmenTank::Tick(float DeltaSeconds)
 	Mesh->SetRelativeRotation(HullRestRotation + FRotator(Rock, 0.f, 0.f));
 	MuzzleLight->SetRelativeLocation(BarrelRotation.RotateVector(FVector(MuzzleOffset + 20.f, 0.f, 0.f)) + FVector(0.f, 0.f, 10.f));
 	MuzzleLight->SetIntensity(GetWorld()->GetTimeSeconds() < MuzzleFlashUntil ? MuzzleLightIntensity : 0.f);
+	UpdateSound(DeltaSeconds);
+}
+
+void AHitmenTank::UpdateSound(float DeltaSeconds)
+{
+	if (GetNetMode() == NM_DedicatedServer || DeltaSeconds <= 0.f)
+	{
+		return;
+	}
+	if (!bSoundStarted)
+	{
+		// The loops are made once and only faded / re-pitched afterwards.
+		bSoundStarted = true;
+		LastSoundLocation = GetActorLocation();
+		LastSoundYaw = Turret->GetComponentRotation().Yaw;
+		USoundAttenuation* Attenuation = UHitmenSoundLibrary::GetSpaceAttenuation(EHitmenSoundSpace::Gunshot);
+		const TPair<UAudioComponent*, USoundBase*> Loops[] = { { EngineAudio, EngineLoop }, { TrackAudio, TrackLoop }, { TurretAudio, TurretLoop } };
+		for (const TPair<UAudioComponent*, USoundBase*>& Loop : Loops)
+		{
+			Loop.Key->SetSound(Loop.Value);
+			Loop.Key->AttenuationSettings = Attenuation;
+			Loop.Key->SetVolumeMultiplier(0.f);
+		}
+	}
+	// Speed and turret turn from what this machine sees (replicated movement and aim).
+	const FVector Location = GetActorLocation();
+	const float Speed = FVector::Dist2D(Location, LastSoundLocation) / DeltaSeconds;
+	LastSoundLocation = Location;
+	const float Yaw = Turret->GetComponentRotation().Yaw;
+	const float YawRate = FMath::Abs(FRotator::NormalizeAxis(Yaw - LastSoundYaw)) / DeltaSeconds;
+	LastSoundYaw = Yaw;
+	SoundSpeed = FMath::FInterpTo(SoundSpeed, FMath::Min(Speed, SoundTopSpeed * 1.5f), DeltaSeconds, SoundResponse);
+	SoundYawRate = FMath::FInterpTo(SoundYawRate, YawRate, DeltaSeconds, SoundResponse * 2.f);
+
+	// The engine runs while someone is in (a start-up and a shut-down sound on the change).
+	const bool bRunning = Driver != nullptr && !bVehicleDestroyed;
+	if (bRunning != bEngineRunning)
+	{
+		bEngineRunning = bRunning;
+		if (USoundBase* Change = bRunning ? StartupSound.Get() : ShutdownSound.Get())
+		{
+			UHitmenSoundLibrary::PlaySoundInSpace(this, Change, Location, EHitmenSoundSpace::Gunshot);
+		}
+	}
+	const float Drive = FMath::Clamp(SoundSpeed / SoundTopSpeed, 0.f, 1.f);
+	auto Feed = [](UAudioComponent* Audio, float Volume, float Pitch)
+	{
+		if (!Audio->GetSound())
+		{
+			return;
+		}
+		if (Volume > 0.01f && !Audio->IsPlaying())
+		{
+			Audio->Play();
+		}
+		else if (Volume <= 0.01f && Audio->IsPlaying())
+		{
+			Audio->Stop();
+		}
+		Audio->SetVolumeMultiplier(Volume);
+		Audio->SetPitchMultiplier(Pitch);
+	};
+	Feed(EngineAudio, bEngineRunning ? FMath::Lerp(EngineVolume.X, EngineVolume.Y, Drive) : 0.f, FMath::Lerp(EnginePitch.X, EnginePitch.Y, Drive));
+	Feed(TrackAudio, TrackVolume * Drive, FMath::Lerp(0.8f, 1.2f, Drive));
+	Feed(TurretAudio, SoundYawRate > TurretMinYawRate ? TurretVolume : 0.f, FMath::GetMappedRangeValueClamped(FVector2D(TurretMinYawRate, 90.f), FVector2D(0.9f, 1.25f), SoundYawRate));
+}
+
+void AHitmenTank::Multicast_Reloaded_Implementation()
+{
+	if (ReloadedSound && GetNetMode() != NM_DedicatedServer)
+	{
+		UHitmenSoundLibrary::PlaySoundInSpace(this, ReloadedSound, Turret->GetComponentLocation(), EHitmenSoundSpace::World);
+	}
+}
+
+void AHitmenTank::Multicast_Ricochet_Implementation(FVector_NetQuantize Location)
+{
+	if (RicochetSound && GetNetMode() != NM_DedicatedServer)
+	{
+		UHitmenSoundLibrary::PlaySoundInSpace(this, RicochetSound, Location, EHitmenSoundSpace::Impact, 1.f, FMath::FRandRange(0.85f, 1.2f));
+	}
 }
 
 void AHitmenTank::SimulateDrive(float DeltaSeconds)
@@ -808,7 +935,20 @@ void AHitmenTank::FireServer()
 		Shell->Launch(ShotDirection * ShellSpeed, 0.f);
 	}
 	Multicast_TankFired();
+	// The breech closes when it is loaded again.
+	GetWorldTimerManager().SetTimer(ReloadSoundTimer, this, &AHitmenTank::Multicast_Reloaded, FMath::Max(0.05f, ReloadTime), false);
 	UHitmenAISubsystem::ReportNoise(this, Start, CannonNoiseRadius, Driver ? static_cast<AActor*>(Driver) : this, EHitmenNoiseType::Explosion);
+}
+
+float AHitmenTank::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
+{
+	if (HasAuthority() && DamageEvent.IsOfType(FPointDamageEvent::ClassID) && GetWorld()->GetTimeSeconds() - LastRicochetTime >= RicochetInterval)
+	{
+		LastRicochetTime = GetWorld()->GetTimeSeconds();
+		const FPointDamageEvent& Point = static_cast<const FPointDamageEvent&>(DamageEvent);
+		Multicast_Ricochet(Point.HitInfo.ImpactPoint.IsNearlyZero() ? GetActorLocation() : FVector(Point.HitInfo.ImpactPoint));
+	}
+	return Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
 }
 
 void AHitmenTank::Multicast_TankFired_Implementation()

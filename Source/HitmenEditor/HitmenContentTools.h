@@ -32,6 +32,31 @@ public:
 	static UTexture2D* BakeMapTexture(UHitmenMapDefinition* Map, const FString& TexturePath, int32 Resolution = 768, float CutHeight = 260.f);
 
 	/**
+	 * Bakes every floor of the map (Floors; or one image into MapTexture without floors) into TextureFolder as
+	 * T_Map_<BaseName>_F<index>, assigns them, and saves textures and map when bSave.
+	 */
+	UFUNCTION(BlueprintCallable, Category="Hitmen|Editor")
+	static int32 BakeMapFloors(UHitmenMapDefinition* Map, const FString& TextureFolder, const FString& BaseName, bool bSave = true);
+
+	/**
+	 * Proposes the map's floors from the open level, sampled every SampleSpacing: the indoor floors (a person fits, a
+	 * built ceiling above) measured above the ground under them give the storeys (Ground, Floor 1...: the densest
+	 * heights at least MinStoreyGap apart, covering MinStoreyArea m2 or more); the passages well under the ground
+	 * (tunnels, basements, caves) give Underground floors with their region. Replaces Floors (adjust them after: cut
+	 * height, depth, band, region). Returns the floor count.
+	 */
+	UFUNCTION(BlueprintCallable, Category="Hitmen|Editor")
+	static int32 DetectMapFloors(UHitmenMapDefinition* Map, float SampleSpacing = 200.f, float MinStoreyGap = 250.f, float MinStoreyArea = 200.f);
+
+	/** The DA_Map whose Level is the level open in the editor (null if none). */
+	UFUNCTION(BlueprintCallable, Category="Hitmen|Editor")
+	static UHitmenMapDefinition* FindMapForEditorLevel();
+
+	/** LD tab: (detect the floors and) bake every floor image of the open level's map, then save. */
+	UFUNCTION(BlueprintCallable, Category="Hitmen|Editor")
+	static int32 GenerateMapForEditorLevel(bool bDetectFloors);
+
+	/**
 	 * Builds (or rebuilds) a terrain tile from a height grid: NumX x NumY vertices Spacing cm apart, vertex (IX, IY) at
 	 * (IX * Spacing, IY * Spacing, Heights[IY * NumX + IX]) relative to the actor placed at Origin. Quads whose centre
 	 * (in world XY) falls in one of Holes are left out (stair wells, slabs of their own). The mesh is its own collision

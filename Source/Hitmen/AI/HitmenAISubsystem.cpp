@@ -8,7 +8,7 @@
 #include "Characters/HitmenNPC.h"
 #include "Characters/HitmenPlayerCharacter.h"
 #include "StatusEffects/HitmenStatusEffectComponent.h"
-#include "Framework/HitmenGameModeBase.h"
+#include "Framework/HitmenGameEventSubsystem.h"
 #include "Framework/HitmenPlayerController.h"
 #include "Interaction/HitmenScanRegistry.h"
 #include "World/Interactables/HitmenStealth.h"
@@ -63,10 +63,7 @@ UHitmenAISubsystem* UHitmenAISubsystem::Get(const UObject* WorldContext)
 
 const UHitmenMatchRules& UHitmenAISubsystem::GetRules(const UObject* WorldContext)
 {
-	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
-	const AHitmenGameModeBase* GM = World ? World->GetAuthGameMode<AHitmenGameModeBase>() : nullptr;
-	const UHitmenMatchRules* Rules = GM ? GM->GetRules() : nullptr;
-	return Rules ? *Rules : *GetDefault<UHitmenMatchRules>();
+	return UHitmenGameEventSubsystem::GetRules(WorldContext);
 }
 
 void UHitmenAISubsystem::OnWorldBeginPlay(UWorld& InWorld)
@@ -618,6 +615,17 @@ bool UHitmenAISubsystem::CanObserverSee(const APawn* Observer, const AActor* Tar
 		if (FVector::DotProduct(ViewRotation.Vector(), ToTarget.GetSafeNormal()) < CosHalf)
 		{
 			return false;
+		}
+		// Up and down: an NPC sees far less above its eye line than around it (unless it is fighting that target).
+		if (const AHitmenAIController* Brain = Cast<AHitmenAIController>(Observer->GetController()))
+		{
+			float MaxUp, MaxDown;
+			Brain->GetSightElevationLimits(Target, MaxUp, MaxDown);
+			const float Elevation = FMath::RadiansToDegrees(FMath::Atan2(ToTarget.Z, ToTarget.Size2D()));
+			if (Elevation > MaxUp || -Elevation > MaxDown)
+			{
+				return false;
+			}
 		}
 	}
 	// Smoke between, blackout at either end.

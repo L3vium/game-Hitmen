@@ -44,7 +44,6 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
-	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	/** The end cinematic is over (the player became a watcher). */
 	void EndCinematic();
@@ -69,7 +68,10 @@ protected:
 	bool bBodyInSight = false;
 	bool bCinematic = false;
 	float GhostTime = -1.f;
-	float LastCheck = 0.f;
+	FTimerHandle CheckTimer;
+
+	/** Every CheckInterval on the local controller: the VIP's death, the retrieval points, the body's marker. */
+	void Check();
 
 	UFUNCTION() void HandleSonar(const FHitmenSonarPing& Ping);
 	UFUNCTION() void HandleExtraction();

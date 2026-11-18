@@ -1,6 +1,7 @@
 // Hitmen — weapon families
 
 #include "Weapons/HitmenWeaponTypes.h"
+#include "Characters/HitmenGoobyr.h"
 #include "Characters/HitmenCharacterBase.h"
 #include "Characters/HitmenPlayerCharacter.h"
 #include "TimerManager.h"
@@ -142,6 +143,29 @@ void AHitmenWeapon_Projectile::FireServer(const FVector& Origin, const FVector& 
 		const float DamageScale = WeaponData->bChargeToFire ? FMath::Lerp(0.3f, 1.f, Charge) : 1.f;
 		Projectile->SetHeadshotMultiplier(WeaponData->HeadshotMultiplier);
 		Projectile->Launch(Direction * WeaponData->ProjectileSpeed * SpeedScale, WeaponData->Damage * DamageScale);
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Creature (Goobyr gun)
+// ---------------------------------------------------------------------------------------------
+
+void AHitmenWeapon_Creature::FireServer(const FVector& Origin, const FVector& Direction, int32 Seed, float Charge, TArray<FVector>& OutImpacts)
+{
+	if (!WeaponData || !WeaponData->CreatureClass)
+	{
+		UE_LOG(LogHitmen, Warning, TEXT("%s has no creature class."), *GetNameSafe(WeaponData));
+		return;
+	}
+	// One critter per shot, from just in front of the eyes, flying itself on the lob.
+	const FVector SpawnLocation = Origin + Direction * 60.f;
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.Instigator = OwnerPawn;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	if (AHitmenGoobyr* Creature = GetWorld()->SpawnActor<AHitmenGoobyr>(WeaponData->CreatureClass, SpawnLocation, FRotator(0.f, Direction.Rotation().Yaw, 0.f), Params))
+	{
+		Creature->Launch(OwnerPawn, Direction * WeaponData->ProjectileSpeed + FVector::UpVector * WeaponData->CreatureLaunchLift);
 	}
 }
 

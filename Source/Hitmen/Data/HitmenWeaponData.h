@@ -313,6 +313,15 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Hitmen|Weapon|Projectile", meta=(ClampMin="0"))
 	float ProjectileSpeed = 4000.f;
 
+	// ---- Creature (Goobyr gun) ----
+	/** Fired itself, one per shot, at ProjectileSpeed (weapon class HitmenWeapon_Creature). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Hitmen|Weapon|Creature")
+	TSubclassOf<class AHitmenGoobyr> CreatureClass;
+
+	/** Extra upward speed so the creature flies on a lob. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Hitmen|Weapon|Creature", meta=(ClampMin="0", Units="cm/s"))
+	float CreatureLaunchLift = 250.f;
+
 	// ---- Melee ----
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Hitmen|Weapon|Melee", meta=(ClampMin="0", Units="cm"))
 	float MeleeRange = 180.f;

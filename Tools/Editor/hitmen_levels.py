@@ -503,6 +503,9 @@ def build_empty(name):
 GYM_HALF = 3700          # hall is 74 x 74 m
 GYM_WALL_H = 900
 LABEL_GAP = 60           # labels float this far above the top of what they describe
+# Hedge maze walls: thinner than the 40 cm a top needs to stand on, and out of reach of a jump and a grab (a maze).
+MAZE_THICKNESS = 30.0
+MAZE_HEIGHT = 350.0
 
 
 def label(x, y, top, string, size=36, color=(1, 1, 1), yaw=-90.0, folder="Labels"):
@@ -689,7 +692,7 @@ def build_gym():
     label(X + 800, -1150, 420, "CAMERA  (cone on the floor)")
     label(X - 500, -1150, 190, "SECURITY STATION  F: cameras off")
     # Turret behind a low wall, aiming down the east lane; its hack panel at the side.
-    block(X, -300, 900, 40, 110, GRID_DARK, G)
+    block(X, -300, 900, 30, 110, GRID_DARK, G)
     turret = spawn(bp("World/Interactables/Security/BP_Turret"), (X + 700, -150, 0), (0, -90, 0), folder=G)
     if turret:
         turret.set_editor_property("range", 1300.0)
@@ -772,8 +775,33 @@ def build_gym():
     block(-400, py0 - 60, 40, 40, 380, GRID_DARK, G)
     pen_camera = spawn(bp("World/Interactables/Security/BP_SecurityCamera"), (-400, py0 - 20, 360), (0, -60, 0), folder=G)
     label(-400, py0 - 60, 380, "CAMERA ALARM  calls the pen")
+    build_gym_chandeliers()
     check_pickups_clear()
     save_map()
+
+
+CHANDELIER_BP = "World/Interactables/Chandelier/BP_Chandelier"
+
+
+def chandelier(hook, rope_length, folder):
+    """A chandelier hanging rope_length under its ceiling hook (BP_Chandelier: shoot the rope)."""
+    actor = spawn(bp(CHANDELIER_BP), hook, folder=folder)
+    if actor:
+        actor.set_editor_property("rope_length", float(rope_length))
+    return actor
+
+
+def build_gym_chandeliers(G="Gym/Chandelier"):
+    """In the AI pen, west of its pillar: a gantry (two posts, a beam 5.2 m up) with two chandeliers, a guard on duty
+    under the first. Used by build_gym and by hitmen_patch_0120 (step chandelier) on the hand-edited L_Gym."""
+    x, y0, y1, top = -800.0, 2150.0, 2750.0, 520.0
+    for y in (y0, y1):
+        block(x, y, 30, 30, top, GRID_DARK, G)
+    box((x, (y0 + y1) / 2, top + 15), (40, y1 - y0 + 30, 30), GRID_DARK, folder=G)
+    for y in (2300.0, 2600.0):
+        chandelier((x, y, top), 150, G)
+    npc("guard", (x, 2300, 0), 0, folder="AI/Chandelier", stationary=True)
+    label(x, 2450, top + 30, "CHANDELIER  shoot the rope: it falls on whoever stands under it", 30)
 
 
 # The gym's AI pen (x -1400..1400, y 1200..3600; a pillar at (0, 2300), the sniper tower at (-200, 3350)): one of each
@@ -1206,15 +1234,15 @@ def hedge_maze(cx, cy, size, cells, folder, seed=7):
         open_h |= {(k, mid), (k, mid + 1)}
     # Outer ring with an entrance in the middle cell of each side.
     for (a, b) in (((x0, y0), (x0 + size, y0)), ((x0, y0 + size), (x0 + size, y0 + size)), ((x0, y0), (x0, y0 + size)), ((x0 + size, y0), (x0 + size, y0 + size))):
-        wall(a, b, 0, 220, 60, [(size / 2, cell * 0.8, 0, 220)], green, folder)
+        wall(a, b, 0, MAZE_HEIGHT, MAZE_THICKNESS, [(size / 2, cell * 0.8, 0, MAZE_HEIGHT)], green, folder)
     for i in range(1, cells):
         for j in range(cells):
             if (i, j) not in open_v:
-                box((x0 + i * cell, y0 + (j + 0.5) * cell, 110), (60, cell + 60, 220), green, folder=folder)
+                box((x0 + i * cell, y0 + (j + 0.5) * cell, MAZE_HEIGHT / 2), (MAZE_THICKNESS, cell + MAZE_THICKNESS, MAZE_HEIGHT), green, folder=folder)
     for j in range(1, cells):
         for i in range(cells):
             if (i, j) not in open_h:
-                box((x0 + (i + 0.5) * cell, y0 + j * cell, 110), (cell + 60, 60, 220), green, folder=folder)
+                box((x0 + (i + 0.5) * cell, y0 + j * cell, MAZE_HEIGHT / 2), (cell + MAZE_THICKNESS, MAZE_THICKNESS, MAZE_HEIGHT), green, folder=folder)
 
 
 def build_ldtest():
@@ -1225,20 +1253,21 @@ def build_ldtest():
     hitmen_sanlazaro.build()
 
 
-def bake_map_textures():
-    """Top-down schematics (minimap, pause map, room preview) for every playable map + the gym."""
+def bake_map_textures(detect_floors=False):
+    """Top-down schematics (minimap, pause map, room preview) for every playable map + the gym, one image per floor of
+    its DA_Map (Floors). detect_floors=True proposes the floors from the level first (the LD tab's "Detect floors +
+    map"; "Generate map" bakes with the floors as they are)."""
     for name in ("LDTest", "Empty_01", "Empty_02", "Gym"):
         data = load(path("Data", "Maps", "DA_Map_" + name))
         if not data or not EAL.does_asset_exist(path("Maps", "L_" + name)):
             continue
         LES.load_level(path("Maps", "L_" + name))
         # LDTest covers 330 m: twice the pixels keeps the minimap as sharp as on the smaller maps.
-        size = 1536 if name == "LDTest" else 768
-        texture = unreal.HitmenContentTools.bake_map_texture(data, path("UI", "Maps", "T_Map_" + name), size, 260.0)
-        if texture:
-            save(texture)
-            save(data)
-            log("map texture", name)
+        data.set_editor_property("map_resolution", 1536 if name == "LDTest" else 768)
+        if detect_floors:
+            unreal.HitmenContentTools.detect_map_floors(data, 200.0, 250.0, 200.0)
+        baked = unreal.HitmenContentTools.bake_map_floors(data, path("UI", "Maps"), name, True)
+        log("map textures", name, baked, "floor(s)")
 
 
 def link_map_definitions():

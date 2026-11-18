@@ -167,7 +167,21 @@ void AHitmenJumpPad::HandleOverlap(UPrimitiveComponent* OverlappedComponent, AAc
 		// Runs on the server and the owning client (both overlap), so the launch is predicted.
 		Character->LaunchCharacter(FVector::UpVector * LaunchSpeed + GetActorForwardVector() * ForwardSpeed, true, true);
 		Juice_OnLaunch(Character);
+		if (HasAuthority())
+		{
+			Multicast_Launched(Character);
+		}
 	}
+}
+
+void AHitmenJumpPad::Multicast_Launched_Implementation(AActor* Launched)
+{
+	const APawn* Pawn = Cast<APawn>(Launched);
+	if (HasAuthority() || (Pawn && Pawn->IsLocallyControlled()))
+	{
+		return;
+	}
+	Juice_OnLaunch(Launched);
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -29,7 +29,9 @@ public class Hitmen : ModuleRules
 			"OnlineSubsystemUtils",
 			"AnimGraphRuntime",
 			"AnimationCore",
-			"PCG"
+			"PCG",
+			"GeometryCore",
+			"GeometryFramework"
 		});
 
 		PublicIncludePaths.Add(ModuleDirectory);

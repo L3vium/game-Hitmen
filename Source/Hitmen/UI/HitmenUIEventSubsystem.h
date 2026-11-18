@@ -396,6 +396,18 @@ public:
 	void SetInteractionInfo(const FText& Info) { InteractionInfo = Info; }
 	const FText& GetInteractionInfo() const { return InteractionInfo; }
 
+	/** The map floor the local player is on (minimap, pause map). */
+	void SetMapFloor(int32 Floor) { MapFloor = Floor; }
+	int32 GetMapFloor() const { return MapFloor; }
+
+	/** Debug outside view on (cheat panel row). */
+	void SetOutsideView(bool bOn) { bOutsideViewOn = bOn; }
+	bool IsOutsideView() const { return bOutsideViewOn; }
+
+	/** Crouched behind low cover (a small mark under the crosshair). */
+	void SetInCover(bool bInCover) { bCoverMark = bInCover; }
+	bool IsInCover() const { return bCoverMark; }
+
 	/** A small plain hint bottom right ("F  Throw" while aiming), empty = none. */
 	void SetCornerHint(const FText& Hint) { CornerHint = Hint; }
 	const FText& GetCornerHint() const { return CornerHint; }
@@ -461,6 +473,9 @@ private:
 
 	FText InteractionInfo;
 	FText CornerHint;
+	bool bCoverMark = false;
+	bool bOutsideViewOn = false;
+	int32 MapFloor = 0;
 	TArray<FHitmenHUDStatusTimer> StatusTimers;
 
 	UPROPERTY(Transient)

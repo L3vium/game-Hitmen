@@ -1,8 +1,8 @@
 // Hitmen — projectiles
 
 #include "Weapons/HitmenProjectile.h"
+#include "World/Destruction/HitmenDestructionSubsystem.h"
 #include "NavigationSystem.h"
-#include "Characters/HitmenHamster.h"
 #include "Data/HitmenWeaponData.h"
 #include "Weapons/HitmenWeaponBase.h"
 #include "NiagaraComponent.h"
@@ -207,7 +207,7 @@ void AHitmenProjectile::Detonate()
 
 void AHitmenProjectile::OnExplode(const FVector& Origin)
 {
-	UHitmenCombatLibrary::Explode(this, Origin, ExplosionRadius, ExplosionDamage, this, GetInstigatorControllerSafe(), ExplosionNoiseRadius);
+	UHitmenCombatLibrary::ExplodeWithDestruction(this, Origin, ExplosionRadius, ExplosionDamage, this, GetInstigatorControllerSafe(), ExplosionNoiseRadius, 150000.f, Destruction);
 }
 
 void AHitmenProjectile::Multicast_Impact_Implementation(FVector_NetQuantize Location, bool bExploded)
@@ -410,44 +410,4 @@ void AHitmenProjectile_Smoke::OnExplode(const FVector& Origin)
 	Params.Instigator = GetInstigator();
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	GetWorld()->SpawnActor<AHitmenSmokeCloud>(SmokeClass ? SmokeClass.Get() : AHitmenSmokeCloud::StaticClass(), Origin, FRotator::ZeroRotator, Params);
-}
-
-// ---------------------------------------------------------------------------------------------
-// Goobyr gun
-// ---------------------------------------------------------------------------------------------
-
-AHitmenProjectile_Goobyr::AHitmenProjectile_Goobyr()
-{
-	bExplodeOnImpact = true;
-	ExplosionDamage = 0.f;
-	ExplosionRadius = 0.f;
-	ExplosionNoiseRadius = 600.f;
-	HamsterClass = AHitmenHamster::StaticClass();
-}
-
-void AHitmenProjectile_Goobyr::OnExplode(const FVector& Origin)
-{
-	UWorld* World = GetWorld();
-	if (!World || !HasAuthority())
-	{
-		return;
-	}
-	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
-	for (int32 Index = 0; Index < HamsterCount; ++Index)
-	{
-		const float Angle = (Index + FMath::FRand() * 0.5f) * 2.f * PI / FMath::Max(1, HamsterCount);
-		FVector Spot = Origin + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.f) * HamsterSpread * FMath::FRandRange(0.4f, 1.f) + FVector(0.f, 0.f, 40.f);
-		FNavLocation OnNav;
-		if (Nav && Nav->ProjectPointToNavigation(Spot, OnNav, FVector(150.f, 150.f, 250.f)))
-		{
-			Spot = OnNav.Location + FVector(0.f, 0.f, 25.f);
-		}
-		FActorSpawnParameters Params;
-		Params.Instigator = GetInstigator();
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-		if (AHitmenHamster* Hamster = World->SpawnActor<AHitmenHamster>(HamsterClass ? HamsterClass.Get() : AHitmenHamster::StaticClass(), Spot, FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f), Params))
-		{
-			Hamster->SetMaster(GetInstigator());
-		}
-	}
 }

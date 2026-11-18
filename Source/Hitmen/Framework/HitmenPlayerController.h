@@ -170,6 +170,10 @@ public:
 	UFUNCTION(Exec)
 	void Revive();
 
+	/** Console (and F10) where cheats are allowed: the outside view (third person behind you), local only. */
+	UFUNCTION(Exec, BlueprintCallable, Category="Hitmen|Debug")
+	void HitmenOutsideView();
+
 	/** Console, QA: tries a vault / climb toward the view now (the same plan Space uses). */
 	UFUNCTION(Exec)
 	void HitmenTraverse();
@@ -419,11 +423,13 @@ protected:
 	UFUNCTION() void HandleHUDActiveSlotChanged(int32 NewSlot);
 	UFUNCTION() void HandleHUDHealthChanged(UHitmenHealthComponent* HealthComponent, float NewHealth, float Delta, AActor* InstigatorActor);
 	UFUNCTION() void HandleHUDCarryChanged(AHitmenCharacterBase* Body);
+	UFUNCTION() void HandleHUDCoverChanged(bool bInCover);
 
 	UPROPERTY(Transient) TWeakObjectPtr<UHitmenInventoryComponent> HUDInventory;
 	UPROPERTY(Transient) TWeakObjectPtr<UHitmenAbilityComponent> HUDAbilities;
 	UPROPERTY(Transient) TWeakObjectPtr<UHitmenHealthComponent> HUDHealth;
 	UPROPERTY(Transient) TWeakObjectPtr<UHitmenBodyCarryComponent> HUDCarry;
+	UPROPERTY(Transient) TWeakObjectPtr<class UHitmenCoverComponent> HUDCover;
 	FTimerHandle HUDRefreshTimer;
 
 	// ---- Spectator grid captures (owned here, shown by the spectator widget through the UI hub) ----

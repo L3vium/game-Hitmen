@@ -69,7 +69,11 @@ void AHitmenSpectatorPawn::Tick(float DeltaSeconds)
 	{
 		AddMovementInput(FVector::UpVector, VerticalInput);
 	}
-	ClampToBounds();
+	if (!GetActorLocation().Equals(LastClampedLocation, 0.5f))
+	{
+		ClampToBounds();
+		LastClampedLocation = GetActorLocation();
+	}
 }
 
 float AHitmenSpectatorPawn::FindGroundBelow(const FVector& Location) const

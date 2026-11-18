@@ -198,11 +198,12 @@ int32 UHitmenLDTools::BuildPCGGraphs()
 	using namespace HitmenLDGraphs;
 	int32 Built = 0;
 
-	// Cover along a line: low blocks to vault (110 cm) every 4 m, a tall one to climb (240 cm) every 16 m between.
+	// Cover along a line: low cover (115 cm: a crouched body hides behind it, it can be vaulted) every 4 m, a tall
+	// block to climb (240 cm) every 16 m between. The line is tagged HitmenCover: guards get slots along the low ones.
 	{
 		UPCGGraph* Graph = OpenGraph(TEXT("PCG_Hitmen_CoverLine"));
 		UPCGNode* Spline = AddNode(Graph, TEXT("PCGGetSplineSettings"), 0, 0, {});
-		BlockLine(Graph, Spline, 0, 400.f, 0.f, FVector2D(160.f, 180.f), FVector2D(60.f, 60.f), 110.f, 20.f, 6.f, Dark);
+		BlockLine(Graph, Spline, 0, 400.f, 0.f, FVector2D(160.f, 180.f), FVector2D(60.f, 60.f), 115.f, 20.f, 6.f, Dark);
 		BlockLine(Graph, Spline, 1, 1600.f, 200.f, FVector2D(150.f, 150.f), FVector2D(150.f, 150.f), 240.f, 20.f, 0.f, Dark);
 		Built += SaveGraph(Graph);
 	}

@@ -3,12 +3,14 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "World/Destruction/HitmenDestructionTypes.h"
 #include "GameFramework/GameStateBase.h"
 #include "Core/HitmenTypes.h"
 #include "HitmenGameState.generated.h"
 
 class AHitmenPlayerState;
 class AHitmenCharacterBase;
+class UHitmenMatchRules;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnHitmenGameStateEvent);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnHitmenMatchPhaseChanged, EHitmenMatchPhase, NewPhase);
@@ -131,6 +133,10 @@ public:
 
 	void SetDebugCommandsAllowed(bool bAllowed) { bDebugCommandsAllowed = bAllowed; }
 
+	/** The rules in play, replicated so clients read the real ones (UHitmenGameEventSubsystem::GetRules). */
+	const UHitmenMatchRules* GetMatchRules() const { return MatchRules; }
+	void SetMatchRules(UHitmenMatchRules* Rules) { MatchRules = Rules; }
+
 	/** Broadcast OnLobbyChanged locally (and to the UI event hub). */
 	void NotifyLobbyChanged();
 
@@ -175,6 +181,9 @@ protected:
 	UPROPERTY(Replicated)
 	bool bDebugCommandsAllowed = false;
 
+	UPROPERTY(Replicated)
+	TObjectPtr<UHitmenMatchRules> MatchRules;
+
 	/** Server world time when the countdown ends (0 = none). */
 	UPROPERTY(Replicated)
 	float PhaseCountdownEnd = 0.f;
@@ -182,7 +191,35 @@ protected:
 	int32 NextTeamId = 0;
 
 	UFUNCTION() void OnRep_Lobby();
+
+	UPROPERTY(ReplicatedUsing=OnRep_Craters)
+	TArray<FHitmenCrater> Craters;
+
+	UFUNCTION() void OnRep_Craters();
+
+	/** Craters already dug on this machine. */
+	int32 AppliedCraters = 0;
 	UFUNCTION() void OnRep_MatchPhase();
+
+public:
+	/** Every machine (BP_GameState): the match phase changed (lobby, intro, playing, ended...). */
+	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
+	void Juice_OnMatchPhaseChanged(EHitmenMatchPhase NewPhase);
+
+	/** Every machine (BP_GameState): someone died (kill feed sounds, stings). */
+	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
+	void Juice_OnCharacterKilled(AHitmenCharacterBase* Victim, AActor* Killer, bool bHeadshot);
+
+	/** Server: a crater is dug (replicated: every machine digs it, late joiners too). Refused past MaxCraters. */
+	void AddCrater(const FHitmenCrater& Crater);
+
+	const TArray<FHitmenCrater>& GetCraters() const { return Craters; }
+
+	/** Server: Juice_OnCharacterKilled on every machine. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_CharacterKilled(AHitmenCharacterBase* Victim, AActor* Killer, bool bHeadshot);
+
+protected:
 	UFUNCTION() void OnRep_VIP();
 	UFUNCTION() void OnRep_RetrievalPoints();
 	UFUNCTION() void OnRep_Sonar();

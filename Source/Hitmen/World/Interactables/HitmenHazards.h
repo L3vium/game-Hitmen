@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "World/Destruction/HitmenDestructionTypes.h"
 #include "GameFramework/Actor.h"
 #include "Interaction/HitmenInteractableBase.h"
 #include "Core/HitmenInterfaces.h"
@@ -105,6 +106,10 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Barrel", meta=(ClampMin="0"))
 	float ExplosionDamage = 150.f;
+
+	/** What the blast breaks and digs. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Barrel")
+	FHitmenBlastDestruction Destruction;
 
 	/** How far NPCs hear the blast (explosions are loud: they come to look where it blew up). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hitmen|Barrel", meta=(ClampMin="0", Units="cm"))

@@ -1,6 +1,8 @@
 // Hitmen — overlays
 
 #include "UI/HitmenMenuWidgets.h"
+#include "UI/HitmenMapFloorSubsystem.h"
+#include "Data/HitmenSoundSet.h"
 #include "Core/HitmenText.h"
 #include "Data/HitmenMapMarkerType.h"
 #include "Components/HitmenMapMarkerComponent.h"
@@ -148,18 +150,37 @@ void UHitmenPauseMapWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	bHasMap = false;
+	FloorBrushes.Reset();
+	FloorNames.Reset();
 	if (const UHitmenMapDefinition* Map = HitmenUI::FindCurrentMap(this))
 	{
 		Bounds = Map->WorldBounds;
 		MapName = Map->DisplayName;
-		if (UTexture2D* Texture = Map->MapTexture.LoadSynchronous())
+		for (int32 Floor = 0; Floor < Map->GetFloorCount(); ++Floor)
 		{
-			MapBrush.SetResourceObject(Texture);
-			MapBrush.ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
-			bHasMap = true;
+			FSlateBrush& Brush = FloorBrushes.AddDefaulted_GetRef();
+			FloorNames.Add(Map->GetFloorName(Floor));
+			if (UTexture2D* Texture = Map->GetFloorTexture(Floor).LoadSynchronous())
+			{
+				Brush.SetResourceObject(Texture);
+				Brush.ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
+				bHasMap = true;
+			}
+		}
+		if (FloorBrushes.Num() > 0)
+		{
+			MapBrush = FloorBrushes[0];
 		}
 	}
+	ShowYourFloor();
+	SetIsFocusable(true);
 	SetVisibility(ESlateVisibility::Visible);
+}
+
+void UHitmenPauseMapWidget::ShowYourFloor()
+{
+	const UHitmenUIEventSubsystem* UI = GetUIEvents();
+	ViewedFloor = FMath::Clamp(UI ? UI->GetMapFloor() : 0, 0, FMath::Max(0, FloorBrushes.Num() - 1));
 }
 
 void UHitmenPauseMapWidget::GetMapSquare(const FVector2D& Area, FVector2D& OutOrigin, float& OutSide)
@@ -209,8 +230,57 @@ FReply UHitmenPauseMapWidget::NativeOnMouseWheel(const FGeometry& InGeometry, co
 	return FReply::Handled();
 }
 
+void UHitmenPauseMapWidget::GetFloorTabs(const FGeometry& Geometry, TArray<FBox2D>& OutTabs) const
+{
+	OutTabs.Reset();
+	if (FloorBrushes.Num() < 2)
+	{
+		return;
+	}
+	FVector2D Origin;
+	float Side = 0.f;
+	GetMapSquare(Geometry.GetLocalSize(), Origin, Side);
+	const FVector2D TabSize(150.f, 30.f);
+	const float Gap = 4.f;
+	const float Top = Origin.Y + 70.f;
+	// Highest floor on top.
+	for (int32 Row = 0; Row < FloorBrushes.Num(); ++Row)
+	{
+		const FVector2D Min(Origin.X + 14.f, Top + Row * (TabSize.Y + Gap));
+		OutTabs.Add(FBox2D(Min, Min + TabSize));
+	}
+}
+
+FReply UHitmenPauseMapWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	const FKey Key = InKeyEvent.GetKey();
+	if (FloorBrushes.Num() > 1 && (Key == EKeys::PageUp || Key == EKeys::PageDown))
+	{
+		ViewedFloor = FMath::Clamp(ViewedFloor + (Key == EKeys::PageUp ? 1 : -1), 0, FloorBrushes.Num() - 1);
+		UHitmenSoundLibrary::PlayHitmenSound2D(this, EHitmenSound::UIClick);
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
 FReply UHitmenPauseMapWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
+	// A floor tab: show that floor.
+	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+	{
+		TArray<FBox2D> Tabs;
+		GetFloorTabs(InGeometry, Tabs);
+		const FVector2D Local = InGeometry.AbsoluteToLocal(InMouseEvent.GetScreenSpacePosition());
+		for (int32 Row = 0; Row < Tabs.Num(); ++Row)
+		{
+			if (Tabs[Row].IsInside(Local))
+			{
+				ViewedFloor = FloorBrushes.Num() - 1 - Row;
+				UHitmenSoundLibrary::PlayHitmenSound2D(this, EHitmenSound::UIClick);
+				return FReply::Handled().SetUserFocus(TakeWidget());
+			}
+		}
+	}
 	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && Zoom > 1.f)
 	{
 		bDragging = true;
@@ -274,7 +344,8 @@ int32 UHitmenPauseMapWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 		const FVector2D TopLeft = ToMap(FVector(Bounds.Max.X, Bounds.Min.Y, 0.f));
 		const FVector2D BottomRight = ToMap(FVector(Bounds.Min.X, Bounds.Max.Y, 0.f));
 		// Dimmed so white markers (you, cameras, suspicious guards) read on the light schematic.
-		HitmenUI::PaintImage(OutDrawElements, LayerId + 1, AllottedGeometry, &MapBrush, TopLeft, BottomRight - TopLeft, FLinearColor(0.42f, 0.44f, 0.47f, 1.f));
+		const FSlateBrush* FloorBrush = FloorBrushes.IsValidIndex(ViewedFloor) && FloorBrushes[ViewedFloor].GetResourceObject() ? &FloorBrushes[ViewedFloor] : &MapBrush;
+		HitmenUI::PaintImage(OutDrawElements, LayerId + 1, AllottedGeometry, FloorBrush, TopLeft, BottomRight - TopLeft, FLinearColor(0.42f, 0.44f, 0.47f, 1.f));
 	}
 	auto Marker = [&](int32 Category, const FVector& World, const FString& Label, float Size)
 	{
@@ -311,6 +382,7 @@ int32 UHitmenPauseMapWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	// NPCs (Project Settings -> Hitmen -> Maps, off by default): diamonds as on the minimap, cones under them.
 	const UHitmenGameSettings* MapSettings = UHitmenGameSettings::Get();
 	const UHitmenUIEventSubsystem* BlipSource = bCategoryVisible[AlertedCategory] && IsCategoryDrawn(AlertedCategory) ? GetUIEvents() : nullptr;
+	UHitmenMapFloorSubsystem* Floors = FloorBrushes.Num() > 1 ? UHitmenMapFloorSubsystem::Get(this) : nullptr;
 	if (BlipSource)
 	{
 		const float PixelsPerCm = Side / FMath::Max(WorldSide, 1.f);
@@ -321,7 +393,11 @@ int32 UHitmenPauseMapWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 				continue;
 			}
 			const FVector2D P = ToMap(Blip.Location);
-			const FLinearColor Tint = HitmenUI::GetMapNPCColor(Blip.Color);
+			FLinearColor Tint = HitmenUI::GetMapNPCColor(Blip.Color);
+			if (Floors && Floors->FindFloorAt(Blip.Location - FVector(0.f, 0.f, 90.f)) != ViewedFloor)
+			{
+				Tint.A *= MapSettings->MapOtherFloorOpacity;
+			}
 			if (MapSettings->bPauseMapShowVisionCones && Blip.SightRadius > 0.f)
 			{
 				HitmenUI::PaintVisionCone(OutDrawElements, LayerId + 2, AllottedGeometry, P, Blip.SightRadius * PixelsPerCm, Blip.Yaw,
@@ -365,8 +441,23 @@ int32 UHitmenPauseMapWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	HitmenUI::PaintFrame(OutDrawElements, LayerId + 7, AllottedGeometry, Origin, FVector2D(Side), HitmenUI::Hairline(), 1.f);
 	HitmenUI::PaintText(OutDrawElements, LayerId + 7, AllottedGeometry, MapName.ToString().ToUpper(), Origin + FVector2D(18.f, 14.f), HitmenUI::SpacedFont(26, TEXT("Bold"), 60), HitmenUI::Text());
 	HitmenUI::PaintText(OutDrawElements, LayerId + 7, AllottedGeometry, TEXT("N"), Origin + FVector2D(Side * 0.5f - 6.f, 8.f), HitmenUI::Font(20, TEXT("Bold")), HitmenUI::Accent());
-	const FString ZoomText = Zoom > 1.f ? FString::Printf(TEXT("WHEEL: ZOOM AT THE CURSOR  -  DRAG: MOVE  -  x%.1f"), Zoom)
-		: FString(TEXT("WHEEL: ZOOM AT THE CURSOR"));
+	// Floor tabs: the highest on top, the one shown lit.
+	TArray<FBox2D> Tabs;
+	GetFloorTabs(AllottedGeometry, Tabs);
+	for (int32 Row = 0; Row < Tabs.Num(); ++Row)
+	{
+		const int32 Floor = FloorBrushes.Num() - 1 - Row;
+		const bool bShown = Floor == ViewedFloor;
+		const FVector2D TabMin = Tabs[Row].Min;
+		const FVector2D TabSize = Tabs[Row].GetSize();
+		HitmenUI::PaintBox(OutDrawElements, LayerId + 7, AllottedGeometry, TabMin, TabSize, bShown ? HitmenUI::Accent() * FLinearColor(1.f, 1.f, 1.f, 0.9f) : FLinearColor(0.f, 0.f, 0.f, 0.6f));
+		const FString Label = FloorNames.IsValidIndex(Floor) && !FloorNames[Floor].IsEmpty() ? FloorNames[Floor].ToString().ToUpper() : FString::Printf(TEXT("FLOOR %d"), Floor);
+		HitmenUI::PaintText(OutDrawElements, LayerId + 8, AllottedGeometry, Label, TabMin + FVector2D(10.f, 5.f), HitmenUI::SpacedFont(14, TEXT("SemiBold"), 100),
+			bShown ? FLinearColor::Black : HitmenUI::Text());
+	}
+	const FString FloorHint = FloorBrushes.Num() > 1 ? FString(TEXT("  -  PAGE UP / DOWN: FLOORS")) : FString();
+	const FString ZoomText = (Zoom > 1.f ? FString::Printf(TEXT("WHEEL: ZOOM AT THE CURSOR  -  DRAG: MOVE  -  x%.1f"), Zoom)
+		: FString(TEXT("WHEEL: ZOOM AT THE CURSOR"))) + FloorHint;
 	HitmenUI::PaintText(OutDrawElements, LayerId + 7, AllottedGeometry, ZoomText, Origin + FVector2D(18.f, Side - 30.f), HitmenUI::SpacedFont(13, TEXT("Medium"), 160), HitmenUI::TextDim());
 	return Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId + 8, InWidgetStyle, bParentEnabled);
 }
@@ -396,6 +487,7 @@ void UHitmenDebugPanelWidget::BuildDefaultLayout()
 		case 0: Button->OnItemClicked.AddUniqueDynamic(this, &UHitmenDebugPanelWidget::HandleWeaponClicked); break;
 		case 1: Button->OnItemClicked.AddUniqueDynamic(this, &UHitmenDebugPanelWidget::HandleAbilityClicked); break;
 		case 2: Button->OnItemClicked.AddUniqueDynamic(this, &UHitmenDebugPanelWidget::HandleKeycardClicked); break;
+		case 4: Button->OnItemClicked.AddUniqueDynamic(this, &UHitmenDebugPanelWidget::HandleOutsideViewClicked); break;
 		default: Button->OnItemClicked.AddUniqueDynamic(this, &UHitmenDebugPanelWidget::HandleGodClicked); break;
 		}
 		HitmenUI::AddToVBox(Column, Button, FMargin(0.f, 1.f));
@@ -432,6 +524,16 @@ void UHitmenDebugPanelWidget::BuildDefaultLayout()
 		AddButton(FText::Format(HITMEN_TEXT("HitmenMenus.Keycard", "Keycard {0}"), FText::AsNumber(Card)), Card, 2);
 	}
 	AddButton(HITMEN_TEXT("HitmenMenus.God", "Toggle god mode"), 0, 3);
+	HitmenUI::AddToVBox(Column, HitmenUI::MakeText(WidgetTree, HITMEN_TEXT("HitmenMenus.Views", "VIEWS"), 14, TEXT("Bold"), HitmenUI::TextDim()), FMargin(0.f, 8.f, 0.f, 2.f));
+	AddButton(HITMEN_TEXT("HitmenMenus.OutsideView", "[F10] Outside view (third person)"), 0, 4);
+}
+
+void UHitmenDebugPanelWidget::HandleOutsideViewClicked(int32 Index)
+{
+	if (AHitmenPlayerController* PC = GetHitmenPC())
+	{
+		PC->HitmenOutsideView();
+	}
 }
 
 void UHitmenDebugPanelWidget::HandleWeaponClicked(int32 Index)
@@ -548,6 +650,10 @@ void UHitmenPauseMenuWidget::BuildDefaultLayout()
 
 void UHitmenPauseMenuWidget::RefreshLegend()
 {
+	if (Map)
+	{
+		Map->ShowYourFloor();
+	}
 	// Opened: the debug tools toggle follows the game mode's cheats (the game state may have replicated late).
 	if (DebugToggleButton)
 	{

@@ -63,6 +63,10 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_AbilityActivated(UHitmenAbility* Ability, FVector_NetQuantize Location);
 
+	/** The ability's Juice_OnEnded on every machine (jetpack let go or dry, hook arrived, marks cleared). */
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_AbilityEnded(UHitmenAbility* Ability);
+
 	/** Server -> owning client: the ability refused to activate (no charge spent). */
 	UFUNCTION(Client, Reliable)
 	void Client_AbilityFailed(UHitmenAbility* Ability, const FText& Reason);

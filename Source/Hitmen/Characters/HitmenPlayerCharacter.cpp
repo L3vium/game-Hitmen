@@ -1,6 +1,7 @@
 // Hitmen — player character
 
 #include "Characters/HitmenPlayerCharacter.h"
+#include "Components/HitmenCoverComponent.h"
 #include "Core/HitmenText.h"
 #include "Characters/HitmenAnimNodes.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -97,6 +98,7 @@ AHitmenPlayerCharacter::AHitmenPlayerCharacter(const FObjectInitializer& ObjectI
 	BodyCarryComponent = CreateDefaultSubobject<UHitmenBodyCarryComponent>(TEXT("BodyCarry"));
 	SightroomComponent = CreateDefaultSubobject<UHitmenSightroomComponent>(TEXT("Sightroom"));
 	EmoteComponent = CreateDefaultSubobject<UHitmenEmoteComponent>(TEXT("Emote"));
+	CoverComponent = CreateDefaultSubobject<UHitmenCoverComponent>(TEXT("Cover"));
 
 	ParachuteCanopy = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ParachuteCanopy"));
 	ParachuteCanopy->SetupAttachment(GetCapsuleComponent());
@@ -317,6 +319,10 @@ void AHitmenPlayerCharacter::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	if ((bOutsideView || OutsideViewAlpha > 0.f) && UpdateOutsideCamera(DeltaSeconds))
+	{
+		return;
+	}
 	if (FootstepComponent)
 	{
 		// Your own steps fall on the head bob (UpdateHeadBob); everyone else's come from their animation.
@@ -401,6 +407,11 @@ float AHitmenPlayerCharacter::GetTargetEyeHeight() const
 		{
 			return SlideViewHeight;
 		}
+		if (Movement->IsLowOpeningPass())
+		{
+			// Through a window: the crouched eye (kept under the lintel by UpdateEyeHeight).
+			return CrouchedViewHeight;
+		}
 		if (Movement->IsMantling())
 		{
 			// Dip in the middle of the pull-up, back up when landing; a low ledge is a quick step-up with a level view.
@@ -416,6 +427,7 @@ float AHitmenPlayerCharacter::GetTargetEyeHeight() const
 void AHitmenPlayerCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
 {
 	Super::OnStartCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	CoverComponent->SetCrouched(true);
 	// The capsule centre just dropped: keep the eye where it was, then ease it down.
 	CurrentEyeHeight += ScaledHalfHeightAdjust;
 	FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, CurrentEyeHeight));
@@ -424,13 +436,21 @@ void AHitmenPlayerCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledH
 void AHitmenPlayerCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
 {
 	Super::OnEndCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	CoverComponent->SetCrouched(false);
 	CurrentEyeHeight -= ScaledHalfHeightAdjust;
 	FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, CurrentEyeHeight));
 }
 
 void AHitmenPlayerCharacter::UpdateEyeHeight(float DeltaSeconds)
 {
-	CurrentEyeHeight = FMath::FInterpTo(CurrentEyeHeight, GetTargetEyeHeight(), DeltaSeconds, EyeHeightInterpSpeed);
+	const UHitmenCharacterMovementComponent* Movement = GetHitmenMovement();
+	const bool bLowPass = Movement && Movement->IsLowOpeningPass();
+	CurrentEyeHeight = FMath::FInterpTo(CurrentEyeHeight, GetTargetEyeHeight(), DeltaSeconds, EyeHeightInterpSpeed * (bLowPass ? 2.f : 1.f));
+	if (bLowPass)
+	{
+		// Never into the wall above the opening.
+		CurrentEyeHeight = FMath::Min(CurrentEyeHeight, Movement->GetLowOpeningCeilingZ() - LowOpeningEyeMargin - GetActorLocation().Z);
+	}
 	ViewBounce = FMath::FInterpTo(ViewBounce, 0.f, DeltaSeconds, 7.f);
 	FirstPersonCamera->SetRelativeLocation(FVector(0.f, HeadBobOffset.Y, CurrentEyeHeight + HeadBobOffset.Z + ViewBounce));
 }
@@ -479,11 +499,16 @@ void AHitmenPlayerCharacter::UpdateHeadBob(float DeltaSeconds)
 	const float UserScale = Settings ? FMath::Clamp(Settings->HeadBobScale, 0.f, 2.f) : 1.f;
 	const float GaitScale = bSprint ? HeadBobSprintScale : (bCrouch ? HeadBobCrouchScale : 1.f);
 	const float Scale = UserScale * GaitScale * HeadBobAlpha * (bIsAiming ? 0.3f : 1.f);
-	// Vertical: low on each footfall, high mid-stride. Sideways: over the left foot, then the right (one cycle every
-	// two steps), with the view rolling along.
+	// Walking forward / back bobs (low on each footfall, high mid-stride); strafing sways over the left foot, then the
+	// right (one cycle every two steps) with the view rolling along. Each follows its share of the move, so walking
+	// straight ahead never sways and strafing never bobs.
+	const FVector LocalVelocity = FRotator(0.f, GetControlRotation().Yaw, 0.f).UnrotateVector(GetVelocity());
+	const float Planar = FMath::Max(FVector2D(LocalVelocity.X, LocalVelocity.Y).Size(), 1.f);
+	const float ForwardShare = FMath::Abs(LocalVelocity.X) / Planar;
+	const float SideShare = FMath::Abs(LocalVelocity.Y) / Planar;
 	const float Side = FMath::Sin(HeadBobPhase);
-	HeadBobOffset = FVector(0.f, Side * HeadBobSide * Scale, (FMath::Abs(FMath::Sin(HeadBobPhase)) - 0.5f) * HeadBobHeight * Scale);
-	HeadBobRollCurrent = Side * HeadBobRoll * Scale;
+	HeadBobOffset = FVector(0.f, Side * HeadBobSide * SideShare * Scale, (FMath::Abs(Side) - 0.5f) * HeadBobHeight * ForwardShare * Scale);
+	HeadBobRollCurrent = Side * HeadBobRoll * SideShare * Scale;
 }
 
 void AHitmenPlayerCharacter::UpdateViewFeel(float DeltaSeconds)
@@ -1009,7 +1034,12 @@ void AHitmenPlayerCharacter::UpdateFirstPersonArms(float DeltaSeconds)
 	const float Speed = GetVelocity().Size2D();
 	const bool bGrounded = Movement && Movement->IsMovingOnGround();
 	const float BobAlpha = HeadBobAlpha * FMath::Clamp(Speed / WalkSpeed, 0.f, 1.6f) * (bIsAiming ? 0.25f : 1.f);
-	const FVector Bob(0.f, FMath::Sin(HeadBobPhase) * ArmsBobAmount * BobAlpha, -FMath::Abs(FMath::Sin(HeadBobPhase)) * ArmsBobAmount * BobAlpha);
+	// Same split as the head: a sideways bob only when strafing, an up-and-down one walking forward / back.
+	const float MovePlanar = FMath::Max(FVector2D(LocalVelocity.X, LocalVelocity.Y).Size(), 1.f);
+	const float ArmsForwardShare = FMath::Abs(LocalVelocity.X) / MovePlanar;
+	const float ArmsSideShare = FMath::Abs(LocalVelocity.Y) / MovePlanar;
+	const FVector Bob(0.f, FMath::Sin(HeadBobPhase) * ArmsBobAmount * BobAlpha * ArmsSideShare,
+		-FMath::Abs(FMath::Sin(HeadBobPhase)) * ArmsBobAmount * BobAlpha * ArmsForwardShare);
 
 	// Sprinting with a weapon: lowered and tilted, still in view.
 	const bool bSprinting = Movement && Movement->IsSprinting() && bGrounded && Speed > WalkSpeed * 1.05f && !bIsAiming && Weapon;
@@ -1162,7 +1192,95 @@ int32 AHitmenPlayerCharacter::GetHitmenTeamId_Implementation() const
 
 USceneComponent* AHitmenPlayerCharacter::GetWeaponAttachComponent() const
 {
-	return IsLocallyControlled() && FirstPersonMesh->GetSkeletalMeshAsset() ? FirstPersonMesh.Get() : GetMesh();
+	// Outside view: in the body's hand, as everyone else sees it.
+	return IsLocallyControlled() && !bOutsideView && FirstPersonMesh->GetSkeletalMeshAsset() ? FirstPersonMesh.Get() : GetMesh();
+}
+
+void AHitmenPlayerCharacter::SetOutsideView(bool bOn)
+{
+	if (!IsLocallyControlled() || bOutsideView == bOn)
+	{
+		return;
+	}
+	bOutsideView = bOn;
+	// The held weapon moves first (to the body's hand, or back to the arms), so hiding the arms never hides it.
+	AHitmenWeaponBase* Held = InventoryComponent->GetActiveWeapon();
+	if (Held)
+	{
+		Held->RefreshAttachment();
+	}
+	if (bOn)
+	{
+		CancelEmote();
+		FirstPersonCamera->ClearAdditiveOffset();
+		FirstPersonCamera->bUsePawnControlRotation = false;
+		FirstPersonCamera->SetFieldOfView(BaseFOV);
+		FirstPersonMesh->SetVisibility(false, true);
+		bArmsVisible = false;
+		SetBodyVisibleToOwner(true);
+		if (Held && Held->GetRootComponent())
+		{
+			// It may have been hidden with the arms it hung on.
+			Held->GetRootComponent()->SetVisibility(true, true);
+		}
+	}
+	SetActorTickEnabled(true);
+}
+
+bool AHitmenPlayerCharacter::UpdateOutsideCamera(float DeltaSeconds)
+{
+	const float Step = DeltaSeconds / FMath::Max(OutsideViewBlendTime, 0.01f);
+	OutsideViewAlpha = FMath::Clamp(OutsideViewAlpha + (bOutsideView ? Step : -Step), 0.f, 1.f);
+	if (!bOutsideView && OutsideViewAlpha <= 0.f)
+	{
+		// Back in the head: first person again.
+		FirstPersonCamera->bUsePawnControlRotation = true;
+		FirstPersonCamera->SetRelativeLocationAndRotation(FVector(0.f, 0.f, CurrentEyeHeight), FRotator::ZeroRotator);
+		SetBodyVisibleToOwner(false);
+		bArmsInitialised = false;
+		return false;
+	}
+	const FRotator View = GetControlRotation();
+	const FRotator Yaw(0.f, View.Yaw, 0.f);
+	const FVector Pivot = GetActorLocation() + Yaw.RotateVector(FVector(0.f, OutsideViewOffset.Y, OutsideViewOffset.Z));
+	FVector Camera = Pivot - View.Vector() * OutsideViewDistance;
+	// Never through walls: pull in toward you.
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(HitmenOutsideView), false, this);
+	if (GetWorld()->SweepSingleByChannel(Hit, Pivot, Camera, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(12.f), Params))
+	{
+		Camera = Hit.Location;
+	}
+	const FVector Eye = GetCapsuleComponent()->GetComponentLocation() + FVector(0.f, 0.f, CurrentEyeHeight);
+	const float Alpha = FMath::SmoothStep(0.f, 1.f, OutsideViewAlpha);
+	FirstPersonCamera->SetWorldLocationAndRotation(FMath::Lerp(Eye, Camera, Alpha), View);
+	return true;
+}
+
+bool AHitmenPlayerCharacter::GetOutsideViewAim(FVector& OutLocation, FVector& OutDirection) const
+{
+	if (!bOutsideView || !IsLocallyControlled())
+	{
+		return false;
+	}
+	// What the crosshair covers (from the camera), shot at from the eye.
+	const FVector Camera = FirstPersonCamera->GetComponentLocation();
+	const FVector Forward = GetControlRotation().Vector();
+	const float AimRange = 100000.f;
+	FVector Target = Camera + Forward * AimRange;
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(HitmenOutsideAim), false, this);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Camera, Target, ECC_Visibility, Params))
+	{
+		Target = Hit.ImpactPoint;
+	}
+	OutLocation = GetPawnViewLocation();
+	OutDirection = (Target - OutLocation).GetSafeNormal();
+	if (OutDirection.IsNearlyZero())
+	{
+		OutDirection = Forward;
+	}
+	return true;
 }
 
 bool AHitmenPlayerCharacter::CanAct() const
@@ -1295,6 +1413,11 @@ void AHitmenPlayerCharacter::Input_SprintTapped()
 void AHitmenPlayerCharacter::Input_CrouchChanged(bool bWantsCrouch)
 {
 	bWantsCrouchInput = bWantsCrouch;
+	if (!bWantsCrouch)
+	{
+		// Released while popped up from cover: stays up after the aim.
+		bPoppedUpFromCover = false;
+	}
 	if (bWantsCrouch)
 	{
 		Crouch();
@@ -1349,6 +1472,20 @@ void AHitmenPlayerCharacter::Input_AimChanged(bool bWantsAim)
 		bIsAiming = bNewAim;
 		Server_SetAiming(bNewAim);
 		Juice_OnAimChanged(bNewAim);
+	}
+	// Cover: aiming stands you up over it, letting go ducks you back down (crouch still held).
+	if (bNewAim && bIsCrouched && CoverComponent->ShouldPopUpToAim())
+	{
+		bPoppedUpFromCover = true;
+		UnCrouch();
+	}
+	else if (!bNewAim && bPoppedUpFromCover)
+	{
+		bPoppedUpFromCover = false;
+		if (bWantsCrouchInput)
+		{
+			Crouch();
+		}
 	}
 }
 

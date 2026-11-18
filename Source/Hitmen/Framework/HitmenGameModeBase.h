@@ -10,6 +10,7 @@
 class UHitmenMatchRules;
 class AHitmenCharacterBase;
 class AHitmenPlayerState;
+class UHitmenGameEventSubsystem;
 
 UCLASS(Abstract)
 class HITMEN_API AHitmenGameModeBase : public AGameModeBase
@@ -19,8 +20,10 @@ class HITMEN_API AHitmenGameModeBase : public AGameModeBase
 public:
 	AHitmenGameModeBase();
 
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void InitGameState() override;
+	virtual void StartPlay() override;
 
 	/** Rules for the current map (map override or project default). */
 	UFUNCTION(BlueprintPure, Category="Hitmen|Rules")
@@ -40,13 +43,16 @@ public:
 	UFUNCTION(BlueprintPure, Category="Hitmen|Damage")
 	virtual bool CanDamage(const AActor* DamageInstigator, const AActor* Victim) const;
 
-	/** Called by characters (server) when they die. */
+	/** A character died (server; bound to UHitmenGameEventSubsystem::OnCharacterKilled). */
 	virtual void OnCharacterKilled(AHitmenCharacterBase* Victim, AController* Killer, AActor* DamageCauser, bool bHeadshot);
 
 	/** Gives a joining player a name if the client has not sent one yet. */
 	void EnsurePlayerName(AHitmenPlayerState* PlayerState) const;
 
 protected:
+	/** Listens to the game events gameplay broadcasts (kills; the match adds the VIP's) and sets the damage policy. */
+	virtual void BindGameEvents(UHitmenGameEventSubsystem& Events);
+
 	/** Rules asset used when neither the map nor the project settings provide one. */
 	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Rules")
 	TObjectPtr<UHitmenMatchRules> RulesOverride;

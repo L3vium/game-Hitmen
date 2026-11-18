@@ -2,6 +2,21 @@
 
 Short recipes for the team: where things live and how to change them without touching code.
 
+## Builds and releases
+
+Builds are never committed (`Builds/` is ignored: GitHub's free LFS storage is 10 GB and old builds filled it).
+- **`BuildGame.bat`** (repo root, double-click): Shipping → `Builds/Windows`, Development (cheats) →
+  `Builds/Windows Dev`, version from `Config/DefaultGame.ini` (`ProjectVersion`); zips Shipping to
+  `Builds/Hitmen-<ver>-Windows.zip` (without its `Saved` folder); keeps the symbols (`Builds/_Symbols/<ver>`, for
+  `Tools/Debug/hitmen_crash_report.py`) of the last 3 versions. Needs **Unreal Engine 5.7** (Epic launcher) and
+  **Visual Studio 2022** with "Game development with C++"; works with the editor open. `-Config Shipping|Dev` builds one.
+- **`Tools/Packaging/publish_release.ps1`**: GitHub release `v<ver>` with that zip and the version's CHANGELOG section,
+  then deletes the older releases and their tags (only the latest build stays online; release files are not LFS).
+  Needs the GitHub CLI (`winget install GitHub.cli`, then `gh auth login` once).
+- **`GetLatestBuild.bat`** (repo root): downloads the latest release into `Builds/Windows` (keeps its `Saved` folder).
+  No Unreal, no login (the repository is public).
+- The Development build stays on the machine that built it.
+
 ## Level design (Hitmen LD tab, structures, PCG)
 
 Open **Window -> Hitmen LD** (or the Hitmen LD button on the level toolbar). Every button places at the point the
@@ -15,7 +30,13 @@ viewport looks at, snapped to the grid set at the top (50 cm), in the outliner f
   path is a spline: add points, it stays straight between them, a hatch at each open end.
 - **Bake**: **Bake To Static Meshes** (Details) or **Bake selected** turns a structure into plain cubes (one actor per box)
   and keeps its fixtures, to hand-edit or merge.
-- **PCG**: **Cover line** (vault-height cover with a climb block every 16 m) and **Rock line** (a 45 cm step, a 100 cm vault
+- **Cover 115**: a cover barrier (`BP_CoverBarrier`) at the cover metric: crouched players and guards hide behind it,
+  guards fight from it. Set **Length** and **Style** in Details. A new look: duplicate `DA_CoverStyle_Jersey`
+  (`/Game/Hitmen/Data/Cover`) and swap its **Mesh** (one piece, `MeshSize` its size), **Material**, **Segment Length**,
+  **Piece Gap** (crates), **Default Height / Depth** and the jitters. Any low block or mesh actor tagged `HitmenCover`
+  becomes cover for the guards too (slots along each piece between `MinCoverHeight` and `MaxCoverHeight`, Project
+  Settings -> Hitmen -> Cover).
+- **PCG**: **Cover line** (115 cm cover tagged `HitmenCover`, with a climb block every 16 m) and **Rock line** (a 45 cm step, a 100 cm vault
   block, a 220 cm climb block every 9 m, sunk into the ground, turned a little) are splines that run
   `/Game/Hitmen/PCG/PCG_Hitmen_CoverLine` / `PCG_Hitmen_Rocks`: edit the spline, then **Generate** (Details) or
   **Generate selected**. A building with **Dress Roof** runs `PCG_Hitmen_RoofDressing` inside its roof outline (crates,
@@ -25,7 +46,34 @@ viewport looks at, snapped to the grid set at the top (50 cm), in the outliner f
 - **Builder pieces**: the same pieces as the map builders (`hitmen_levels.py`: building, stairs, ladder, gutter, vent
   duct, tunnel, hedge maze), placed as plain actors.
 - **Checks**: **Rebuild navmesh** (save the map when it is done), **Check reach** and **Check doors** print to the Output
-  Log and must end with `problems 0`.
+  Log and must end with `problems 0`. `Tools/Editor/hitmen_check_walls.py` (no wall top you can stand on within reach:
+  walls are 30 cm, thinner than the 40 cm a top needs) and `hitmen_check_labels.py` must end with `problems 0` too.
+  So must `hitmen_check_blueprints.py` (Blueprints against docs/Conventions.md; `ORGANIZE = True` fixes the layout).
+
+## Chandeliers
+Place `BP_Chandelier` (World/Interactables/Chandelier) **at the ceiling hook** and set **Rope Length** so it hangs about
+2.6 m over the floor (the rope and its hitbox stretch to it). Put it where someone stands: a guard on duty, a VIP spot.
+The team swaps **Mesh** (pivot where the rope ties on), **Rope** (100 cm tall, centred), the light and the juice (snap
+and crash sounds and effects, `Juice_OnRopeCut` / `Juice_OnCrashed`). `hitmen_sanlazaro.place_chandeliers()` places
+them over VIP spots and guard starts indoors; `hitmen_levels.build_gym_chandeliers()` builds the gym's gantry.
+
+## Destruction (walls, cover, props, craters)
+
+Every explosion breaks and digs the same way (Project Settings -> Hitmen -> Destruction: the shares, the switches per
+kind: walls, cover, props, craters).
+
+- **Make something breakable**: add a **Hitmen Destructible** component to a replicated actor (or use
+  `AHitmenDestructibleProp`: duplicate `BP_DestructibleCrate` in `/Game/Hitmen/World/Destruction` and change its mesh).
+  Set **Category**, **Break Damage** (how strong a blast must be), **Bullet Health** (0 = only blasts), the juice
+  (**Break FX**, **Break Sound**, **Debris Count**). Built from instanced meshes, it breaks piece by piece. **Destructible**
+  off keeps that one piece whole.
+- **A breakable wall of blocks**: a cover barrier (LD tab, Cover 115) with **Height** 300, **Gives Cover Slots** off and
+  its Destructible **Category** Wall.
+- **Ground that digs**: a `BP_TerrainTile`. With a **Ground** mesh it is a heightfield tile (San Lazaro's are); without,
+  it is a dirt mound (**Patch Size**, **Mound Height**, **Patch Material**). **Allow Craters** off for a tile that must
+  stay. Craters never go deeper than the mound or a walkable slope.
+- **A blast of its own**: on a projectile or a barrel, untick **Destruction -> From Explosion** and set its radius,
+  strength and crater.
 
 ## Texts and languages (translation sheet)
 
@@ -81,7 +129,7 @@ Anything can show on the minimap and the pause map:
    marker with **Set Marker Visible** (a disabled camera, an unused retrieval point do it already).
 
 Retrieval points and security cameras carry one (`DA_MapMarker_RetrievalPoint`, `DA_MapMarker_Camera`), and so do
-lockers, body containers, distractions, containers, keycards, consoles, hack panels, breakers, drinks and barrels
+lockers, body containers, distractions, containers, keycards, consoles, hack panels, breakers, drinks, barrels and chandeliers
 (`DA_MapMarker_HidingSpot`, `_Distraction`, `_Container`, `_Keycard`, `_Device`, `_Hazard`). You, teammates, the VIP
 and the NPCs (diamonds, vision cones) are drawn from the game state, not markers.
 
@@ -121,8 +169,20 @@ mazes. After changing a layout, in the open editor:
    `hitmen_check_features.py` (every placeable at least once; San Lazaro) must end with `problems 0` / `missing 0`. Then the patrols, in PIE:
    `hitmen_check_patrols.py` twice about 15 s apart (every Patrol guard has a route of two points or more, or follows a
    group leader, and walks) must end with `problems 0`.
-4. Minimap and pause map: `hitmen_levels.bake_map_textures()` writes `/Game/Hitmen/UI/Maps/T_Map_<Name>`. On hills the
-   cut that opens the roofs follows the terrain under each point (tiles tagged `HitmenTerrain`).
+4. Minimap and pause map: bake the navmesh first, then in the LD tab **Detect floors + map** proposes the map's floors
+   from the open level and bakes one image per floor, `/Game/Hitmen/UI/Maps/T_Map_<Name>_F<i>` (also
+   `hitmen_levels.bake_map_textures(True)`). It samples the level every 2 m: indoor floors (a person fits at least
+   crouched, a built ceiling above) measured above the ground give the storeys (**Ground**, **Floor N**: the densest
+   heights 2.5 m apart covering 200 m2 or more); passages 2 m or more under the ground (tunnels, basements, caves) give
+   **Underground N** floors (world heights, with a **Region**), kept only where the navmesh leads from a player start
+   or a gameplay actor (a door, a ladder, a pickup), so slabs a builder left inside the rock stay off the map. Underground
+   images draw the passages light and the rock dark. Arguments of `DetectMapFloors`: `SampleSpacing`, `MinStoreyGap`,
+   `MinStoreyArea`. If a floor shows the wrong rooms or switches too early, open `DA_Map_<Name>` -> **Floors** and
+   adjust: **Cut Height** (where the map cuts through, walls crossing it are drawn as walls), **Floor Depth** (how far
+   under the cut its floors go; the storey below shows faint), **Band Min / Max** (your feet between them: you are on
+   that floor; underground floors also need the ground `MapUndergroundCover` above you), **Region**, **Mode**, **Name**;
+   then **Generate map** bakes them again as they are. **Map Resolution** sets the image size. On hills the cut follows
+   the ground under each point: every ground mesh is tagged `HitmenTerrain` (the tiles, and the ridge over the cave).
 5. Create Room thumbnail: `hitmen_map_shots.py` → `capture('<Name>'); finish(['<Name>'])` renders the camera set
    in its `VIEWS` table and assigns `/Game/Hitmen/UI/MapShots/T_MapShot_<Name>`.
 

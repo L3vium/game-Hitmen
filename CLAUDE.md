@@ -11,8 +11,9 @@ Everything (docs, comments, commits) is in English.
   Update `docs/GAME.md` / `docs/CHANGELOG.md` in the same commit as the change they describe.
 - Assets go through Git LFS (`.gitattributes`). `.uasset`/`.umap` are **not** `lockable`: lockable
   makes checked-out files read-only and the editor then fails to save. Use `git lfs lock` by hand if needed.
-- **End of every prompt:** player builds, commit + push them, then release `main` **without
-  checking it out** (a checkout under the open editor reloads everything):
+- **End of every prompt:** build both player builds locally (`BuildGame.bat`), publish the Shipping build as the
+  GitHub release (`Tools/Packaging/publish_release.ps1`), commit + push the source (never `Builds/`: it is ignored),
+  then release `main` **without checking it out** (a checkout under the open editor reloads everything):
   ```
   git update-ref refs/heads/main $(git commit-tree "dev^{tree}" -p main -p dev -m "Release x.y.z")
   git push origin main
@@ -20,7 +21,7 @@ Everything (docs, comments, commits) is in English.
   main always gets its own merge commit (never fast-forward).
 
 ## Build
-Engine: the launcher install of UE_5.7 (now `D:\EpicGames Library\UE_5.7`); the tools read it from
+Engine: the launcher install of UE_5.7 (now `C:\Program Files\Epic Games\UE_5.7`); the tools read it from
 `C:\ProgramData\Epic\UnrealEngineLauncher\LauncherInstalled.dat` (`UE_ROOT` overrides).
 - **Compile C++ only through `Tools/Editor/ue_rebuild.ps1`** (`Tools/Editor/Rebuild.bat` for a
   double-click). Never close the editor or run `Build.bat` by hand: the script guarantees the
@@ -43,7 +44,11 @@ Engine: the launcher install of UE_5.7 (now `D:\EpicGames Library\UE_5.7`); the 
 - The Unreal MCP endpoint is served by the editor (`127.0.0.1:3000/mcp`): it is down while the
   editor is closed, and a session started with the editor closed needs `/mcp` → reconnect.
 - Player builds (`RunUAT BuildCookRun`): Shipping → `Builds/Windows`, Development (cheats) →
-  `Builds/Windows Dev`. Both are versioned through LFS. RunUAT breaks on an archive path with a
+  `Builds/Windows Dev`. **Builds are never committed** (`Builds/` is ignored; LFS storage is limited): the Shipping
+  build goes to a GitHub release (only the latest is kept), the Development build stays local. `BuildGame.bat`
+  (double-click; `Tools/Packaging/build_game.ps1`) builds both with the version from `DefaultGame.ini`, zips Shipping
+  to `Builds/Hitmen-<ver>-Windows.zip` and keeps the last 3 symbol folders; `publish_release.ps1` (GitHub CLI) uploads
+  it; `GetLatestBuild.bat` downloads it (no Unreal, no login). RunUAT breaks on an archive path with a
   space: archive to `Builds/_DevTmp`, flatten the nested `Windows/` folder, then move it.
   Pass `-NoCompileEditor` to package with the editor open (UBT refuses to build the editor
   target while Live Coding is active). `Tools/Packaging/package_builds.ps1 -Version x.y.z` does all of

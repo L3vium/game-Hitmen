@@ -156,6 +156,12 @@ bool UHitmenCharacterMovementComponent::CanAttemptJump() const
 // Per-move state update (runs on owning client and server)
 // ---------------------------------------------------------------------------------------------
 
+bool UHitmenCharacterMovementComponent::CanCrouchInCurrentState() const
+{
+	// Passing crouched through a window (a custom mode the engine would make us stand up in).
+	return bMantleLowPass ? CanEverCrouch() : Super::CanCrouchInCurrentState();
+}
+
 void UHitmenCharacterMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSeconds)
 {
 	// Momentum crouch / slide starts on the crouch press while moving (before Super crouches us).
@@ -652,7 +658,28 @@ bool UHitmenCharacterMovementComponent::PlanMantle(const FVector& Forward, FHitm
 		}
 	}
 	const FCollisionShape StandShape = FCollisionShape::MakeCapsule(Radius * 0.95f, HalfHeight * 0.95f);
-	const FVector OverTop = TopHit.ImpactPoint + FVector::UpVector * (HalfHeight + MantleClearance);
+
+	// A low opening over the top (a window: the sill below, the lintel above): the body goes through crouched, under
+	// the lintel (the move is not swept, so without this the head and the view went into the wall above).
+	float CeilingZ = 0.f;
+	bool bLowOpening = false;
+	if (bCrouchThroughLowOpenings && CanEverCrouch() && !IsCrouching())
+	{
+		// From clear of the sill (a probe touching it would start inside it and find nothing).
+		const float ProbeRadius = 5.f;
+		const FVector Up0 = TopHit.ImpactPoint + FVector::UpVector * (ProbeRadius + 8.f);
+		FHitResult CeilingHit;
+		if (World->SweepSingleByChannel(CeilingHit, Up0, Up0 + FVector::UpVector * (2.f * HalfHeight + MantleClearance), FQuat::Identity,
+			ECC_Visibility, FCollisionShape::MakeSphere(ProbeRadius), Params) && !CeilingHit.bStartPenetrating)
+		{
+			bLowOpening = true;
+			CeilingZ = CeilingHit.ImpactPoint.Z;
+		}
+	}
+	const float PassHalfHeight = bLowOpening ? FMath::Min(HalfHeight, GetCrouchedHalfHeight() * UpdatedComponent->GetComponentScale().Z) : HalfHeight;
+	// Planned for the crouched body: the same feet, a centre this much lower.
+	const float LowPassDrop = HalfHeight - PassHalfHeight;
+	const FVector OverTop = TopHit.ImpactPoint + FVector::UpVector * (PassHalfHeight + (bLowOpening ? LowOpeningClearance : MantleClearance));
 
 	// Is there floor past the wall (thin obstacle), Distance in from its near face, and room to land there?
 	auto FindFarSide = [&](FVector& OutDest, float Distance) -> bool
@@ -718,8 +745,10 @@ bool UHitmenCharacterMovementComponent::PlanMantle(const FVector& Forward, FHitm
 		OutPlan.Action = EHitmenTraversalAction::Vault;
 		OutPlan.ControlA = FVector(Location.X, Location.Y, OverTop.Z) + Into * 15.f;
 		OutPlan.ControlB = OverTop + Into * 40.f;
-		OutPlan.Target = FarDest;
+		OutPlan.Target = FarDest - FVector::UpVector * LowPassDrop;
 		OutPlan.Duration = VaultDuration;
+		OutPlan.bLowPass = bLowOpening;
+		OutPlan.CeilingZ = CeilingZ;
 		return true;
 	}
 	if (bCanStand)
@@ -736,10 +765,13 @@ bool UHitmenCharacterMovementComponent::PlanMantle(const FVector& Forward, FHitm
 	{
 		// Thin wall: up, over the top, down the other side.
 		OutPlan.Action = EHitmenTraversalAction::ClimbOver;
-		OutPlan.ControlA = FVector(Location.X, Location.Y, OverTop.Z + 10.f);
-		OutPlan.ControlB = OverTop + Into * 45.f + FVector::UpVector * 10.f;
-		OutPlan.Target = FarDest;
+		const float Lift = bLowOpening ? 0.f : 10.f;
+		OutPlan.ControlA = FVector(Location.X, Location.Y, OverTop.Z + Lift);
+		OutPlan.ControlB = OverTop + Into * 45.f + FVector::UpVector * Lift;
+		OutPlan.Target = FarDest - FVector::UpVector * LowPassDrop;
 		OutPlan.Duration = ClimbOverDuration * HeightAlpha;
+		OutPlan.bLowPass = bLowOpening;
+		OutPlan.CeilingZ = CeilingZ;
 		return true;
 	}
 	// Out of an upper-floor window (a sill over a drop): over the sill and hang from the ledge under it.
@@ -766,9 +798,11 @@ bool UHitmenCharacterMovementComponent::PlanMantle(const FVector& Forward, FHitm
 				OutPlan.Action = EHitmenTraversalAction::Hang;
 				OutPlan.ControlA = FVector(Location.X, Location.Y, OverTop.Z) + Into * 10.f;
 				OutPlan.ControlB = OverTop + Into * (TopDepth + 30.f);
-				OutPlan.Target = HangAt;
+				OutPlan.Target = HangAt - FVector::UpVector * LowPassDrop;
 				OutPlan.Duration = HangClimbDuration;
 				OutPlan.bEndsInHang = true;
+				OutPlan.bLowPass = bLowOpening;
+				OutPlan.CeilingZ = CeilingZ;
 				OutPlan.HangFace = Face;
 				OutPlan.HangNormal = Normal;
 				OutPlan.HangLedgeZ = LedgeZ;
@@ -791,6 +825,28 @@ void UHitmenCharacterMovementComponent::StartMantlePlan(const FHitmenMantlePlan&
 	MantleHangLedgeZ = Plan.HangLedgeZ;
 	MantleHangEdge = Plan.HangEdgeDistance;
 	MantleStart = Plan.Start;
+	bMantleLowPass = false;
+	if (Plan.bLowPass && !IsCrouching())
+	{
+		// Through a window: crouch now, feet where they are (falling and custom modes shrink around the centre).
+		const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
+		const FVector Feet = UpdatedComponent->GetComponentLocation() - FVector::UpVector * Capsule->GetScaledCapsuleHalfHeight();
+		bLowPassRestoreCrouch = bWantsToCrouch;
+		bWantsToCrouch = true;
+		bMantleLowPass = true;
+		Crouch(false);
+		if (IsCrouching())
+		{
+			UpdatedComponent->SetWorldLocation(Feet + FVector::UpVector * Capsule->GetScaledCapsuleHalfHeight(), false, nullptr, ETeleportType::TeleportPhysics);
+			MantleStart = UpdatedComponent->GetComponentLocation();
+			MantleCeilingZ = Plan.CeilingZ;
+		}
+		else
+		{
+			bMantleLowPass = false;
+			bWantsToCrouch = bLowPassRestoreCrouch;
+		}
+	}
 	MantleControlA = Plan.ControlA;
 	MantleControlB = Plan.ControlB;
 	MantleTarget = Plan.Target;
@@ -852,6 +908,36 @@ void UHitmenCharacterMovementComponent::PhysMantle(float DeltaTime, int32 Iterat
 
 void UHitmenCharacterMovementComponent::FinishMantle()
 {
+	if (bMantleLowPass)
+	{
+		// Past the window: stand up (feet in place) when there is room and crouch is not held.
+		bMantleLowPass = false;
+		bool bKeepCrouch = bLowPassRestoreCrouch;
+		if (const IHitmenInputReceiver* Receiver = Cast<IHitmenInputReceiver>(CharacterOwner); Receiver && CharacterOwner->IsLocallyControlled())
+		{
+			bKeepCrouch = Receiver->Input_IsCrouchWanted();
+		}
+		bWantsToCrouch = bKeepCrouch;
+		if (!bKeepCrouch && IsCrouching())
+		{
+			const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
+			const ACharacter* Defaults = CharacterOwner->GetClass()->GetDefaultObject<ACharacter>();
+			const float StandHalf = Defaults->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() * UpdatedComponent->GetComponentScale().Z;
+			const FVector Crouched = UpdatedComponent->GetComponentLocation();
+			const FVector Standing = Crouched + FVector::UpVector * (StandHalf - Capsule->GetScaledCapsuleHalfHeight());
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(HitmenLowPassStand), false, CharacterOwner);
+			if (!GetWorld()->OverlapBlockingTestByChannel(Standing, FQuat::Identity, UpdatedComponent->GetCollisionObjectType(),
+				FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(), StandHalf), Params))
+			{
+				UpdatedComponent->SetWorldLocation(Standing, false, nullptr, ETeleportType::TeleportPhysics);
+				UnCrouch(false);
+				if (IsCrouching())
+				{
+					UpdatedComponent->SetWorldLocation(Crouched, false, nullptr, ETeleportType::TeleportPhysics);
+				}
+			}
+		}
+	}
 	if (bMantleEndsInHang)
 	{
 		bMantleEndsInHang = false;
@@ -1621,6 +1707,8 @@ bool UHitmenCharacterMovementComponent::DebugTryMantle(const FVector& Forward)
 	{
 		return false;
 	}
+	UE_LOG(LogHitmen, Display, TEXT("HitmenTraverse plan: action %d, ledge %.0f, low pass %d, ceiling %.0f, start %s, target %s"),
+		static_cast<int32>(Plan.Action), Plan.LedgeHeight, Plan.bLowPass ? 1 : 0, Plan.CeilingZ, *Plan.Start.ToCompactString(), *Plan.Target.ToCompactString());
 	StartMantlePlan(Plan);
 	return true;
 }

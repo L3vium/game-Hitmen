@@ -239,6 +239,9 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
 	void Juice_OnAlarm(AActor* Intruder);
 
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_Alarm(AActor* Intruder);
+
 	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
 	void Juice_OnSeeingChanged(bool bSeeing);
 
@@ -519,6 +522,9 @@ protected:
 
 	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
 	void Juice_OnHacked();
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_Hacked();
 
 	AActor* FindTarget() const;
 	void UpdateLaser();

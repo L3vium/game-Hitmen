@@ -56,6 +56,10 @@ public:
 	UFUNCTION(BlueprintPure, Category="Hitmen|AI")
 	UHitmenAlertComponent* GetAlert() const { return Alert; }
 
+	/** How far above and below its eye line it sees Target now (degrees): less up when calm, any height for the
+	 *  target it is fighting. Applied by UHitmenAISubsystem::CanObserverSee to every cone test of this NPC. */
+	void GetSightElevationLimits(const AActor* Target, float& OutUp, float& OutDown) const;
+
 	/** Pauses/resumes thinking (stun, sleep, trap). */
 	void SetBrainPaused(bool bPaused);
 
@@ -103,6 +107,27 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category="Hitmen|AI|Sight", meta=(ClampMin="0", ClampMax="1"))
 	float PeripheralRateMultiplier = 0.35f;
+
+	/** Calm or suspicious, an NPC sees only this far above its eye line (a guard rarely looks up): a player on a roof
+	 *  or a ledge above it goes unseen. Measured from the level, whatever its head pitch. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|AI|Sight", meta=(ClampMin="0", ClampMax="90", Units="deg"))
+	float MaxSightElevationUp = 20.f;
+
+	/** Alerted (investigating, searching, fighting someone else) it looks up this far. A target it is fighting is
+	 *  followed with its eyes at any height. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|AI|Sight", meta=(ClampMin="0", ClampMax="90", Units="deg"))
+	float AlertedSightElevationUp = 45.f;
+
+	/** How far below its eye line it sees. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|AI|Sight", meta=(ClampMin="0", ClampMax="90", Units="deg"))
+	float MaxSightElevationDown = 60.f;
+
+	/** Above this the white fill rises slower, down to UpwardRateMultiplier at the upper limit. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|AI|Sight", meta=(ClampMin="0", ClampMax="90", Units="deg"))
+	float UpwardFocalElevation = 8.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|AI|Sight", meta=(ClampMin="0", ClampMax="1"))
+	float UpwardRateMultiplier = 0.35f;
 
 	/** Only part of the body in view (head, chest and pelvis are tested) fills the meter slower: this at one in three. */
 	UPROPERTY(EditDefaultsOnly, Category="Hitmen|AI|Sight", meta=(ClampMin="0", ClampMax="1"))

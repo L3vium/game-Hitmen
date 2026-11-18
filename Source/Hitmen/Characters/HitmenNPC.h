@@ -72,7 +72,8 @@ public:
 
 	// ---- Cover (server) ----
 	void SetCoverLocation(const FVector& Location) { CoverLocation = Location; bHasCover = true; }
-	void ClearCover() { bHasCover = false; }
+	/** Leaves its cover (and the cover slot it claimed, if any). */
+	void ClearCover();
 	bool HasCover() const { return bHasCover; }
 	FVector GetCoverLocation() const { return CoverLocation; }
 	/** Standing at its cover point: crouches behind it between bursts. */
@@ -303,6 +304,9 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
 	void Juice_OnPickpocketed(AActor* Thief);
 
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_Pickpocketed(AActor* Thief);
+
 	TWeakObjectPtr<class AHitmenGuardGroup> GuardGroup;
 
 	UPROPERTY(EditDefaultsOnly, Category="Hitmen|NPC")
@@ -370,6 +374,13 @@ protected:
 	bool bHasCover = false;
 	bool bInBurstPause = false;
 	bool bWasOnEdge = false;
+
+	/** Server, every RoutineCheckInterval: walk speed when on edge ends, holster / draw, the sniper's aim. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|NPC", meta=(ClampMin="0.05", Units="s"))
+	float RoutineCheckInterval = 0.2f;
+
+	FTimerHandle RoutineTimer;
+	void RefreshRoutine();
 
 	virtual void OnDamaged(float Damage, AActor* InstigatorActor, bool bHeadshot) override;
 	virtual void HandleDeath(AActor* Killer, AActor* DamageCauser, bool bHeadshot) override;

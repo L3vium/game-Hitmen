@@ -16,6 +16,7 @@ class UHitmenMeleeComponent;
 class UHitmenBodyCarryComponent;
 class UHitmenSightroomComponent;
 class UHitmenEmoteComponent;
+class UHitmenCoverComponent;
 class AAIController;
 class UVOIPTalker;
 class USoundAttenuation;
@@ -58,6 +59,17 @@ public:
 
 	// ---- State ----
 	virtual bool IsAiming() const override { return bIsAiming; }
+
+	/** Debug (local only): the view leaves the head for a third-person camera behind you; you keep playing and see
+	 *  your body, its animations and juice as the others do. Weapon in the body's hand, shots from the eye. */
+	UFUNCTION(BlueprintCallable, Category="Hitmen|Debug")
+	void SetOutsideView(bool bOn);
+
+	UFUNCTION(BlueprintPure, Category="Hitmen|Debug")
+	bool IsOutsideView() const { return bOutsideView; }
+
+	/** Outside view: the aim goes where the camera looks, shot from the eye (server checks unchanged). */
+	bool GetOutsideViewAim(FVector& OutLocation, FVector& OutDirection) const;
 
 	/** F with nothing in focus throws the held weapon only while aiming (right mouse). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Hitmen|Inventory")
@@ -213,6 +225,13 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Hitmen|Components")
 	TObjectPtr<UHitmenEmoteComponent> EmoteComponent;
 
+	/** Crouched behind low cover: hidden, and aiming pops you over it. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Hitmen|Components")
+	TObjectPtr<UHitmenCoverComponent> CoverComponent;
+
+	/** Stood up from cover to aim: ducks back when the aim is let go (if crouch is still held). */
+	bool bPoppedUpFromCover = false;
+
 	/** Canopy shown during the intro drop (engine shapes until the team assigns a mesh). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Hitmen|Components")
 	TObjectPtr<UStaticMeshComponent> ParachuteCanopy;
@@ -274,6 +293,10 @@ protected:
 	/** How fast the eye reaches its stance height (crouch, slide, stand up). */
 	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Camera", meta=(ClampMin="1"))
 	float EyeHeightInterpSpeed = 11.f;
+
+	/** Through a window (crouched pass), the eye stays at least this far under the opening's top. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Camera", meta=(ClampMin="0", Units="cm"))
+	float LowOpeningEyeMargin = 12.f;
 
 	/** Recoil: how fast the view reaches the kick. */
 	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Camera|Recoil", meta=(ClampMin="1"))
@@ -440,8 +463,8 @@ protected:
 	void UpdateDamageFeel(float DeltaSeconds);
 
 	// ---- Head bob (the camera; footsteps fall on the low point of each bob) ----
-	/** Bob height and sideways sway (cm) at walk; sprint and crouch scale it. The sway goes left on one step and
-	 *  right on the next; the view rolls with it. */
+	/** Walking forward (or back) the view bobs up and down (HeadBobHeight); strafing it sways left on one step and right
+	 *  on the next (HeadBobSide), rolling with it (HeadBobRoll); a diagonal mixes both. Sprint and crouch scale it. */
 	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Camera|HeadBob", meta=(ClampMin="0", Units="cm"))
 	float HeadBobHeight = 3.2f;
 
@@ -586,6 +609,24 @@ protected:
 
 	/** Local: emote orbit camera, blended from and back to the eye. True while it owns the view. */
 	bool UpdateEmoteCamera(float DeltaSeconds);
+
+	// ---- Outside view (debug) ----
+	/** Camera distance behind the head. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Camera|OutsideView", meta=(ClampMin="50", Units="cm"))
+	float OutsideViewDistance = 300.f;
+
+	/** Pivot from the body (cm): right of the head (Y) and up (Z), so the crosshair is not hidden by the body. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Camera|OutsideView")
+	FVector OutsideViewOffset = FVector(0.f, 45.f, 65.f);
+
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Camera|OutsideView", meta=(ClampMin="0", Units="s"))
+	float OutsideViewBlendTime = 0.3f;
+
+	/** Local: outside camera, blended from and back to the eye. True while it owns the view. */
+	bool UpdateOutsideCamera(float DeltaSeconds);
+
+	bool bOutsideView = false;
+	float OutsideViewAlpha = 0.f;
 
 	/** Local: the body (and its cosmetics) drawn for its owner (death and emote cameras) or hidden (first person). */
 	void SetBodyVisibleToOwner(bool bVisible);

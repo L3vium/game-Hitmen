@@ -151,6 +151,10 @@ protected:
 
 	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
 	void Juice_OnLaunch(AActor* Launched);
+
+	/** Every machine but the server and the launched player's (they played it from their own overlap). */
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_Launched(AActor* Launched);
 };
 
 /** Fixed pair: entering one sends you out of the linked one. */

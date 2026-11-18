@@ -64,8 +64,7 @@ void AHitmenBodyGhost::SetShown(bool bShown)
 
 UHitmenVIPTrackerComponent::UHitmenVIPTrackerComponent()
 {
-	PrimaryComponentTick.bCanEverTick = true;
-	PrimaryComponentTick.TickInterval = 0.f;
+	PrimaryComponentTick.bCanEverTick = false;
 }
 
 APlayerController* UHitmenVIPTrackerComponent::GetPC() const
@@ -77,11 +76,15 @@ void UHitmenVIPTrackerComponent::BeginPlay()
 {
 	Super::BeginPlay();
 	const APlayerController* PC = GetPC();
-	SetComponentTickEnabled(PC && PC->IsLocalController() && GetNetMode() != NM_DedicatedServer);
+	if (PC && PC->IsLocalController() && GetNetMode() != NM_DedicatedServer)
+	{
+		GetWorld()->GetTimerManager().SetTimer(CheckTimer, this, &UHitmenVIPTrackerComponent::Check, FMath::Max(0.02f, CheckInterval), true);
+	}
 }
 
 void UHitmenVIPTrackerComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	GetWorld()->GetTimerManager().ClearTimer(CheckTimer);
 	if (AHitmenGameState* GS = BoundState.Get())
 	{
 		GS->OnSonarPing.RemoveAll(this);
@@ -137,21 +140,14 @@ void UHitmenVIPTrackerComponent::EnsureMarkerVolume()
 	}
 }
 
-void UHitmenVIPTrackerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+void UHitmenVIPTrackerComponent::Check()
 {
-	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	BindGameState();
 	AHitmenGameState* GS = BoundState.Get();
 	if (!GS)
 	{
 		return;
 	}
-	const float Now = GetWorld()->GetTimeSeconds();
-	if (Now - LastCheck < CheckInterval)
-	{
-		return;
-	}
-	LastCheck = Now;
 	EnsureMarkerVolume();
 	AHitmenCharacterBase* Body = GS->GetVIP();
 	const bool bDead = Body && GS->IsVIPDead();

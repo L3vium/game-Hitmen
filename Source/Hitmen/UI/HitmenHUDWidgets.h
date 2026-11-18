@@ -106,6 +106,10 @@ protected:
 	/** Baked map of the level (DA_Map MapTexture) and its world bounds. UPROPERTY so GC keeps the texture. */
 	UPROPERTY(Transient)
 	FSlateBrush MapBrush;
+
+	/** One image per map floor (the minimap shows the floor you are on). UPROPERTY so GC keeps the textures. */
+	UPROPERTY(Transient)
+	TArray<FSlateBrush> FloorBrushes;
 	FBox2D MapBounds = FBox2D(ForceInit);
 	bool bHasMap = false;
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;

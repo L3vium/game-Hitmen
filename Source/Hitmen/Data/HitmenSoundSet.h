@@ -132,9 +132,9 @@ enum class EHitmenSound : uint8
 	WallBreak,
 	/** A body catching fire (lighter). */
 	BodyBurn,
-	/** Goobyr gun hamsters. */
-	HamsterSqueak,
-	HamsterBite,
+	/** Goobyr gun critters. */
+	GoobyrSqueak,
+	GoobyrBite,
 	/** Dash burst. */
 	Dash,
 	/** Blink: arriving at the destination. */

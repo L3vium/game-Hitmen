@@ -1,6 +1,9 @@
 // Hitmen — combat helpers
 
 #include "Weapons/HitmenCombatLibrary.h"
+#include "World/Destruction/HitmenDestructionSubsystem.h"
+#include "Core/HitmenGameSettings.h"
+#include "Characters/HitmenPlayerCharacter.h"
 #include "Core/HitmenInterfaces.h"
 #include "AI/HitmenAISubsystem.h"
 #include "Hitmen.h"
@@ -12,6 +15,12 @@
 #include "Components/PrimitiveComponent.h"
 
 void UHitmenCombatLibrary::Explode(const UObject* WorldContextObject, FVector Origin, float Radius, float Damage, AActor* DamageCauser, AController* InstigatorController, float NoiseRadius, float Impulse)
+{
+	ExplodeWithDestruction(WorldContextObject, Origin, Radius, Damage, DamageCauser, InstigatorController, NoiseRadius, Impulse, FHitmenBlastDestruction());
+}
+
+void UHitmenCombatLibrary::ExplodeWithDestruction(const UObject* WorldContextObject, FVector Origin, float Radius, float Damage, AActor* DamageCauser, AController* InstigatorController,
+	float NoiseRadius, float Impulse, const FHitmenBlastDestruction& Destruction)
 {
 	UWorld* World = WorldContextObject ? WorldContextObject->GetWorld() : nullptr;
 	if (!World || World->GetNetMode() == NM_Client)
@@ -47,6 +56,18 @@ void UHitmenCombatLibrary::Explode(const UObject* WorldContextObject, FVector Or
 	{
 		UHitmenAISubsystem::ReportNoise(World, Origin, NoiseRadius, InstigatorActor, EHitmenNoiseType::Explosion);
 	}
+
+	// Systemic: every explosion breaks what it reaches and digs the ground it touches, the same way.
+	FHitmenBlastDestruction Blast = Destruction;
+	if (Destruction.bFromExplosion)
+	{
+		const UHitmenGameSettings* Settings = UHitmenGameSettings::Get();
+		Blast.Radius = Radius * Settings->BlastDestructionRadiusShare;
+		Blast.Damage = Damage;
+		Blast.CraterRadius = Damage >= Settings->MinCraterBlastDamage ? Radius * Settings->BlastCraterRadiusShare : 0.f;
+		Blast.CraterDepth = Blast.CraterRadius * Settings->BlastCraterDepthShare;
+	}
+	UHitmenDestructionSubsystem::ApplyBlast(World, Origin, Blast);
 }
 
 void UHitmenCombatLibrary::GetAimPoint(const APawn* Pawn, FVector& OutLocation, FVector& OutDirection)
@@ -54,6 +75,10 @@ void UHitmenCombatLibrary::GetAimPoint(const APawn* Pawn, FVector& OutLocation, 
 	OutLocation = FVector::ZeroVector;
 	OutDirection = FVector::ForwardVector;
 	if (!Pawn)
+	{
+		return;
+	}
+	if (const AHitmenPlayerCharacter* Player = Cast<AHitmenPlayerCharacter>(Pawn); Player && Player->GetOutsideViewAim(OutLocation, OutDirection))
 	{
 		return;
 	}

@@ -248,14 +248,16 @@ with tabs, one row per setting (label left, `< value >` or a slider right) and t
   | up to 250 cm, top at least 40 cm deep | climb onto it (a block wall: walk along its top) |
   | up to 250 cm, thinner wall | climb over |
   | window sill over a ledge | vault out onto the ledge (a landing just past the sill is tried first) |
+| any opening lower than you (a window: sill and lintel) | the vault, climb-over or hang goes through crouched, the view under the lintel (`bCrouchThroughLowOpenings`, `LowOpeningClearance`, `LowOpeningEyeMargin`); you stand up past it when there is room |
   | window sill over a drop | climb out and hang from the sill |
   | above 250 cm | out of reach (ladder, gutter, ability) |
 - The hint only shows on the ground. Space counts for 0.25 s after the press (late ledge grabs); jumping at a
   ladder grabs it at once. Ledges are probed at the centre and 25 cm to each side (a corner is caught), and in the air
   down to the feet. Fixtures (barrels, hack panels, turrets, cameras, mounted guns, distractions) carry the
   `HitmenNoTraversal` actor tag and are never climbed.
-- **First-person motion** (procedural, `FHitmenFPMotion` per weapon in its data asset): the camera bobs 3 cm and sways
-  2.4 cm left / right with every step (about two steps a second walking, three sprinting), rolls 0.7° with the sway,
+- **First-person motion** (procedural, `FHitmenFPMotion` per weapon in its data asset): walking forward or back the camera bobs 3 cm
+  with every step; strafing it sways 2.4 cm left / right instead, rolling 0.7° with it (a diagonal mixes both; walking
+  straight ahead never sways) (about two steps a second walking, three sprinting),
   lifts on a jump and dips on landing; your footstep plays on the low point of each bob (strength in Options). The arms
   sway with the mouse, lag when you walk and tilt when you strafe. A weapon coming into hand rises from below in about
   0.2 s; each shot kicks it back and up on a spring (per weapon); aiming sends it toward the centre at once on a stiff
@@ -289,10 +291,20 @@ with tabs, one row per setting (label left, `< value >` or a slider right) and t
   pistol is silenced.
 - **Keycards**: acquired items shown next to the inventory, cannot be dropped. Doors may require
   a keycard ID (0, 1, 2…). NPCs can carry keycards and drop them on death.
+- **Cover**: crouched behind low cover (115 cm: cover barriers, low walls, the PCG cover line) you are fully hidden and
+  out of the line of fire: the crouched body, hit boxes included, stays under the 110 cm crouched capsule (a deeper
+  crouch: `CrouchPelvisDrop` 56, `CrouchSpineLean` 26). A small mark under the crosshair says you are in cover
+  (`UHitmenCoverComponent`, checked on a timer only while crouched). Aiming from cover stands you up over it
+  (`bAimPopsOverCover`, on); letting go of the aim ducks you back down if crouch is still held. Cover can be vaulted.
 - **Stealth kill**: `F` next to a target that is not looking at you — from any side, standing or crouched (a guard
   that sees you coming detects you first and fights). The attacker blends in to the strike position and the view
   turns over 0.25 s (no snap); both are held, the attack plays (body and first-person arms), the victim reacts and dies
-  on the strike (1 s). Pickpocketing needs you behind it (crouched, beside it is enough: `CrouchedPickpocketMaxDot`)
+  on the strike (1 s). **From above**: falling onto an NPC that has not seen you (a jump off a roof, a drop from a
+  ledge), or standing on a ledge over one, `F` ("Takedown from above") drops you onto it: the victim 1.2 to 9 m below
+  (`AirTakedownMinDrop`, `AirTakedownMaxDrop`), within 2.5 m across while falling (`AirTakedownMaxHorizontal`) or 3.5 m
+  in front from a ledge (`AirTakedownLedgeReach`), with a clear way down; the attacker falls onto the strike spot behind
+  it (`AirTakedownDropSpeed`, 0.2 to 0.7 s), the strike lands with the body (a hard shake), no fall penalty
+  (`Juice_OnAirTakedown`). Pickpocketing needs you behind it (crouched, beside it is enough: `CrouchedPickpocketMaxDot`)
   and within `PickpocketReach` (2.2 m) of an NPC that is not looking at you.
 - **Health**: players 150, guards 100. A bullet or an arrow in the head always kills (`bHeadshotKills` in Project
   Settings → Hitmen; NPC shots excluded by `bHeadshotKillsFromNPCs`). Players heal back (30 per second) after 6 s
@@ -384,10 +396,10 @@ sniper shows a scope overlay; zoom keeps the mouse feel (sensitivity follows the
 | Shotgun | Hitscan, pellets | |
 | Minigun | Hitscan, automatic | fires at once, ramps 450 → 1100 rpm over 1.2 s (0.4 s grace on release) |
 | Sniper | Hitscan | high damage, zoom |
-| Rocket launcher | Projectile | explosion breaks walls |
+| Rocket launcher | Projectile | its blast breaks walls, cover and props and digs a crater (like every explosion) |
 | Grenade launcher | Projectile | bouncing, timed |
 | Black hole | Projectile | pulls pawns and physics to a point |
-| Goobyr gun | Projectile | a slow lob that bursts into 5 hamsters (`BP_Hamster`, basic shapes): they run to the nearest enemy of the shooter within 20 m and bite (12 every 0.6 s, 10 health, gone after 15 s); a bitten guard is alarmed where it stands; guards may shoot them |
+| Goobyr gun | Creature | fires a Goobyr itself, one per shot, on a lob (`AHitmenWeapon_Creature`, `CreatureClass` `BP_Goobyr`, 8 / 16, +4, 120 rpm). It lands and runs to the nearest enemy of the shooter within 20 m, hops up ledges toward it (`HopMinHeight`, `HopRange`), leaps on from 2.6 m (`LeapRange`) or hangs on at once when fired straight at someone, and clings to a bone (`ClingBones`: back, head, arms, thighs) biting (12 every 0.6 s); a guard shakes it off after 1.8-3.2 s (`NPCShakeOffTime`; it falls dazed for 1 s, then hunts again), a player tears it off with `F` ("Shake off", also a teammate's). 10 health, gone after 15 s; a bitten guard is alarmed where it stands and guards shoot it (aimed at its middle). Its only particle is the puff when it goes (`PuffFX`, every machine); `Juice_OnLaunched`, `_OnLanded`, `_OnLeap`, `_OnLatched`, `_OnBite`, `_OnShakenOff`, `_OnVanished` |
 
 ## 8. Abilities
 One **move** ability (`E`) and one **manipulation** ability (`A`) per loadout. C++ families:
@@ -426,6 +438,7 @@ act (fire for the lighter, notes for the remote distraction, a swirl for blink a
 |---|---|
 | Tall grass | Crouched inside = hidden (dark soft vignette and an eye-off mark on screen) |
 | Explosive barrel (red) | Explodes when shot (effect, sound, view shake); blasts set off nearby barrels in a chain |
+| Chandelier | Hangs from a ceiling on a rope. Shoot the rope (its hitbox is wider than the rope, `RopeHitRadius` 9 cm) or set off a blast next to it: it falls (`FallGravity`) and kills whoever stands under it when it lands (`CrushRadius` 1.1 m, `CrushDamage` 500), credited to whoever cut it. The snap is heard close by, the crash far (`CrashNoiseRadius` 25 m): guards come to look. Its light goes out. A Hazard on the maps. Gym: a gantry in the AI pen with a guard under one of two chandeliers; San Lazaro: over four VIP spots in the mansion, the cave and the estate front |
 | Ladder / gutter | Automatic climb. `bAllowTopEntry` (shaft ladders): stepping or dropping into the shaft from any side grabs the ladder at its top, and the keys that walked you in take you down until released (`TopEntryReach`: the grab fills the shaft) |
 | Zipline | Automatic, up/down |
 | Jump pad | Launches high |
@@ -443,9 +456,11 @@ act (fire for the lighter, notes for the remote distraction, a swirl for blink a
 | Weapon chest | A low dark container (`BP_WeaponChest`, a `BP_Container_Random` child) whose random pool is the long guns (SMG, rifle, shotgun, sniper) |
 | Vent | Crouch-size duct (120 x 120 inside; crouched you are 110 cm); its hatches are small doors (vertical hinge on the side) that swing away from the opener; poison spreads to linked rooms only if fully closed. Builders: `vent_duct()` / `vent_hatch()`, `building(vents=[(face, t, floor)])` for a hatch in a wall at floor level |
 | Poisonable drink | Poison vial target |
-| Breakable wall | Breaks on any explosion (weapon, C4, tank): dust over its face (`BreakFX`), a crumbling sound (`BreakSound`, else `EHitmenSound::WallBreak`) and chunks thrown out (`DebrisCount`, gone after `DebrisLifetime`) |
+| Cover barrier | `AHitmenCoverBarrier` (`BP_CoverBarrier`): low cover 115 cm high along its X axis, `Length`, `Style` (`DA_CoverStyle_Jersey`, `_Sandbags`, `_Crates`, `_MetalBarrier`, `_Planter`: piece mesh, material, spacing, height, depth, jitter), placed from the LD tab (Cover 115). A crouched body hides behind it, a standing one shoots over it, it can be vaulted; guards get cover slots on both faces (`UHitmenCoverSubsystem`). Any actor tagged `HitmenCover` (LD blocks, PCG cover lines) gives slots along each low piece too |
+| Destruction (systemic) | **Every explosion is the same explosion** (`UHitmenCombatLibrary::Explode`): tank shells, rockets, grenades, C4, barrels and a tank blowing up all hurt, push physics, set off barrels in a chain, break walls, cover and props and dig the ground, scaled from their own radius and damage (Project Settings -> Hitmen -> Destruction: `BlastDestructionRadiusShare` 0.6, `BlastCraterRadiusShare` 0.3, `BlastCraterDepthShare` 0.25, `MinCraterBlastDamage` 100, `CraterMaxDepthRatio` 0.3, `MaxCraters` 64; a projectile or barrel can set its own `Destruction` instead). Switches per kind: `bDestroyWalls`, `bDestroyCover`, `bDestroyProps`, `bGroundCraters`; and one per piece. **Pieces**: `UHitmenDestructibleComponent` on any replicated actor (`Category` Wall / Cover / Prop, `bDestructible`, `BreakDamage`, `BulletHealth` for bullets, `BreakFX`, `BreakSound`, `DebrisCount`): an owner built from instanced meshes (cover barriers, block walls) breaks piece by piece, anything else whole; every machine sees the same pieces go (replicated), late joiners too. Props: `BP_DestructibleCrate` (bullets break it too), `BP_DestructibleFence`. **Craters**: ground made of terrain tiles (`AHitmenTerrainTile`, `BP_TerrainTile`: San Lazaro's heightfield tiles, `bAllowCraters` per tile; or a generated dirt mound, `PatchSize`, `MoundHeight`) is dug where a blast touches it: a bowl with a low rim, never deeper than a walkable slope; the crater list is replicated on the game state |
+| Breakable wall | Breaks on any explosion (weapon, C4, tank) when `bDestroyWalls` is on: dust over its face (`BreakFX`), a crumbling sound (`BreakSound`, else `EHitmenSound::WallBreak`) and chunks thrown out (`DebrisCount`, gone after `DebrisLifetime`) |
 | Mounted machine gun | A free-standing tripod (no pedestal: place it anywhere), the gun high on it; usable from any side (`bUsableFromAnySide`), `YawArcDegrees` 180 (270, 360 = all around), `Damage` 18, `RoundsPerMinute` 660, `Range` 80 m, look speed matches the player's; the view sits above the gun and the shield plate sits low, so the barrel shows; bullets go where the crosshair points (traced from the view, fired from the muzzle); the camera uses your field of view; every shot has a sound, a muzzle light flash and a view shake; takes damage, part of it reaches the gunner |
-| Tank | Enter, third-person view; health bar at the top of the HUD while driving; shells go where the crosshair points (the view line is traced from the camera behind the tank); a parked, empty tank takes no damage (`bEmptyVehicleTakesDamage` off), so it is always whole when you get in; a reload ring around the crosshair (1.25 s), `[F] Exit` bottom right; its cannon barrel follows the aim, slides back 120 cm and the hull rocks on a shot; the shell is a glowing slug that flies straight and near-instantly (no gravity, 20000 cm/s) and blasts 12 m wide; fire sound, muzzle blast, view shake; server-driven from any client; damageable (a driven tank belongs to its driver's team; its own shells never hurt it or its driver), driver ejected when destroyed |
+| Tank | Enter, third-person view; health bar at the top of the HUD while driving; shells go where the crosshair points (the view line is traced from the camera behind the tank); a parked, empty tank takes no damage (`bEmptyVehicleTakesDamage` off), so it is always whole when you get in; a reload ring around the crosshair (1.25 s), `[F] Exit` bottom right; its cannon barrel follows the aim, slides back 120 cm and the hull rocks on a shot; the shell is a glowing slug that flies straight and near-instantly (no gravity, 20000 cm/s) and blasts 12 m wide; fire sound, muzzle blast, view shake; server-driven from any client; damageable (a driven tank belongs to its driver's team; its own shells never hurt it or its driver), driver ejected when destroyed; destroyed, it **blows up like an explosive** (`DestroyedExplosionRadius` 8 m, `DestroyedExplosionDamage` 200, fire and sound: it hurts, chains barrels, breaks and digs). **Sound** on every machine: an engine loop while someone is in (pitch and volume with speed, `EnginePitch`, `EngineVolume`), tracks rolling (`TrackLoop`, louder with speed), the turret motor while it turns (`TurretLoop`, `TurretMinYawRate`), start-up and shut-down as you get in and out, the breech clank when it is loaded again, ricochets when bullets hit the armour (synthesized placeholders in `Tools/Audio/hitmen_synth_sfx.py`, swap them on `BP_Tank`) |
 | Teleporter | Fixed pair: in → out |
 | Retrieval point candidate | See §2 |
 | Weapon / item spawn candidate | See §2 |
@@ -469,8 +484,12 @@ about two pixels wide at any distance (`AimLaserScreenWidth`).
 **In combat** guards hold their ground: within `ShootingRange` (15 m, on the NPC; snipers unlimited) they stand and shoot,
 farther away or out of sight they walk closer until in range, and they never back away. They turn to face their target
 (strafing while they move) instead of facing where they walk. With you in sight they take **cover** when they find some
-(`UBTTask_HitmenFindCover`: a reachable point within 8 m and inside their range that hides a crouched guard from you but
-lets it shoot standing), duck behind it during the pause between bursts and stand up 0.35 s before the next one.
+(`UBTTask_HitmenFindCover`): first a free **cover slot** within 15 m (barriers and low blocks tagged `HitmenCover`;
+the cover must stand between the slot and you, the path no longer than 1.8x the straight line, `SlotSearchRadius`,
+`SlotPathTests`, `MaxPathDetour`), claimed so two guards never share one; out of range, they advance to a slot nearer
+you; else a reachable point within 8 m that hides a crouched guard from you but lets it shoot standing. They duck
+behind it during the pause between bursts and stand up 0.35 s before the next one, and leave it as soon as you flank
+it (the cover is checked again every pass). Hiding from an unseen shooter uses cover slots first too.
 Unarmed NPCs only fight within `UnarmedReach` (1.6 m).
 
 There are no civilians: every NPC is a guard (patrol, stationary, sentry, sniper) or a VIP candidate, and at match start every candidate not picked becomes a plain armed guard with the normal guard behaviour (`CandidateGuardWeapon`, else its `DefaultWeapon`, else Project Settings -> Hitmen -> AI -> `DefaultGuardWeapon`, the pistol; named "Guard"; the VIP reads "Target").
@@ -517,7 +536,10 @@ smoke, darkness, invisibility) drives perception, kill witnesses and body sighti
 lies).
 
 **Vision** (`AHitmenAIController`, "Hitmen|AI|Sight"): the white fill rises at full rate in the focal cone (±30°) and at
-0.35x at the edge of the view (65°); head, chest and pelvis are traced, so a body half hidden behind cover fills slower
+0.35x at the edge of the view (65°); **up and down** an NPC sees far less: calm or suspicious only 20° above its eye
+line (`MaxSightElevationUp`, measured from the level whatever its head pitch: a player on a roof or a ledge above it
+goes unseen), alerted 45° (`AlertedSightElevationUp`), the target it is fighting at any height; 60° below
+(`MaxSightElevationDown`); above 8° the fill rises slower (`UpwardFocalElevation`, `UpwardRateMultiplier` 0.35); head, chest and pelvis are traced, so a body half hidden behind cover fills slower
 (0.4x with one part in view). Alarming in view (2.5x): a weapon in hand, sprinting, climbing, vaulting, hanging,
 sliding, crouch-walking.
 
@@ -534,7 +556,7 @@ sliding, crouch-walking.
   An investigation's timer starts on arrival (within 2.5 m), a walk that never arrives gives up after 30 s. Red when
   the fill completes while it sees you, when shot, when it witnesses a kill, or was already searching for you; gunfire
   heard sends it (yellow, gun drawn) to where the bullet landed.
-- Losing sight for a while → search state, driven by **EQS** (`EQ_HitmenSearch`, run by `BT_Search` with the
+- Losing sight for a while → search state, driven by **EQS** (`EQS_HitmenSearch`, run by `BT_Search` with the
   random-best-25% mode): candidates from `UEnvQueryGenerator_HitmenSearchSpots` (hiding spots — lockers, body
   containers, tall grass, actors tagged `HitmenHidingSpot` — seen from their front, the search center, random reachable
   points), reachable only, scored by: not claimed by a colleague (`UEnvQueryTest_HitmenSearchFree`, x2), in front of a
@@ -635,6 +657,14 @@ Font: Barlow Condensed (`FNT_Barlow`). Painted in code (`HitmenHUDElements`, `Hi
   colours (you, teammates, VIP, guards in grey / white / yellow / red like the minimap, then one row per map marker kind:
   retrieval points, cameras, hiding spots...). Debug tools (dev builds) open over the legend from a small "Debug tools"
   button; the cheat panel hides while the pause menu is open.
+- **Floors**: a map can have several floors (`DA_Map` -> `Floors`: name, cut height, depth, the feet heights that belong
+  to it, measured above the ground on hills, a region). Underground floors (tunnels, basements, caves) draw the passages
+  light in dark rock and count only with the ground `MapUndergroundCover` (1.5 m) above you. San Lazaro: Underground 2
+  (the smugglers' tunnel), Underground 1 (the tunnel from the mansion basement and the cave), Ground, Floors 1 to 4.
+  The minimap shows the floor you are on and switches as you climb or go down (`UHitmenMapFloorSubsystem`); the pause
+  map opens on it every time and shows any other with the **floor tabs** on its left (click) or `PageUp` /
+  `PageDown`. NPCs on another floor than the one shown are faint (`MapOtherFloorOpacity`). Floors are proposed and
+  baked by the LD tab (see `docs/Pipelines.md`).
 - **Map layers** (Project Settings -> Hitmen -> Maps, editor variables): `bMinimapShowNPCs` (on: NPCs and cameras),
   `bMinimapShowVisionCones` (off), `bMinimapShowInteractables` (off), `bPauseMapShowNPCs` (off),
   `bPauseMapShowVisionCones` (off), `bPauseMapShowInteractables` (off), `bPauseMapShowTeammates` (on),
@@ -649,7 +679,11 @@ Font: Barlow Condensed (`FNT_Barlow`). Painted in code (`HitmenHUDElements`, `Hi
   `F1` invulnerable, `F2` infinite ammo, `F3` no cooldown, `F4` invisible to AI and cameras, `F5` respawn every NPC as
   placed (class, place, behaviour, route, group, keycard: recorded at start), `F6` kill all NPCs, `F7` reload the map,
   `F8` fly through walls (look to steer, `Space` / `Ctrl` up / down, `Shift` x3, `CheatFlyFastMultiplier`), `F9`
-  **revive**: dead, you stand up where you died with your loadout (also the console command `Revive`). Server-checked
+  **revive**: dead, you stand up where you died with your loadout (also the console command `Revive`); `F10` the
+  **outside view** (local only, also in the debug tools and the console `HitmenOutsideView`): the view leaves your head
+  for a third-person camera behind and right of you (`OutsideViewDistance` 3 m, `OutsideViewOffset`, never through
+  walls) and you keep playing: you see your body, its animations, your gun in its hand and its juice as the others do;
+  shots go where the crosshair points and leave from your eye (the server checks are unchanged). Server-checked
   (`AllowsDebugCommands`); the engine's F1-F5 view modes and F9 screenshot are cleared in `DefaultInput.ini`.
 - **Map markers**: anything with a `HitmenMapMarker` component shows on the minimap and the pause map, drawn and named
   by its kind (a `DA_MapMarker_*` data asset: legend name, colour, shape or icon, size, which maps, legend order, and
@@ -665,7 +699,7 @@ Font: Barlow Condensed (`FNT_Barlow`). Painted in code (`HitmenHUDElements`, `Hi
 |---|---|
 | `L_FrontEnd` | The whole front end in one scene: museum hall (title), briefing room (create room), agent stage (`BP_AgentPreview`, "Your agent"); one tagged camera per screen |
 | `L_Gym` | Debug gym: a compact walled hall (74 x 74 m) laid out like a mini LD — movement course with the traversal metrics, a numbered **parkour run** over rooftops (vault, gaps, mantle, jump and grab, beam, ledge grab onto the gutter tower, zipline north with room in front of the post and a 5 x 12 m landing, step-ups, plank, an overlook above the AI pen); the ladder block's ladder is behind it, reached by a gold path on the right under a five-step stair up to the zipline tower; distractions (radio, TV, alarm clock), a free-standing mounted gun, a body container by the AI pen, armoury (weapons on pedestals, containers, loot points), abilities, fixtures (a sealed room reached from the AI pen by a vent hatch and a crouch duct), and an AI pen with one of each kind, labelled (a static sentry, a stationary rifleman with a radio to switch on, a lone patroller on a curve, a patrol group of four on one curved route — shotgun, SMG, pistol, rifle —, a keycard guard to pickpocket, the sniper with its red star, the VIP candidate, lockers and grass to search, the camera alarm; `hitmen_levels.gym_ai_pen`, applied by `hitmen_patch_090` step `gym_ai`); every station is labelled just above itself; the HITMEN GYM title floats 11 m up over the middle of the hall, facing the spawn |
-| `L_LDTest` | **San Lazaro**, one organic map on hills, about 240 x 210 m playable (`hitmen_sanlazaro.py`; the ground is a heightfield of 1 m cells, tiles tagged `HitmenTerrain`). Outside an irregular outline the ground rises into mountains (invisible walls on the outline). **Favela** (south on the minimap): five terraces up a hillside, small houses of 1 to 3 floors in rows along paved alleys, cross alleys with stairs up to the next terrace behind retaining walls, yards with low walls, roofs one floor high reached by a plank from the terrace above, planks between roofs of the same height; every facade has vaultable windows and a ledge band under them (hang and shimmy); a market with stalls and the radio, the alarm clock in an alley, a body container, street lamps on a breaker (keycard kiosk), a bell tower with a sniper. **Dry ravine** (across the middle, no water): rocks in its bed, two stone bridges arching from rim to rim, a high walkway between two watchtowers. **Mansion estate** (north) on a plateau, its grounds about 40 % smaller: the main gate with gatehouse, console, camera and a mounted gun on its tripod, a keycard side gate, a staff gate toward the ridge; the same three-floor house (rooms on both wings, a hall with the switchback stair, the sealed dining room with its vent hatch, the TV in the lounge, the keycard control room, the basement with the breaker and the turret panel down an outside stair well), a small hedge maze with a gazebo, the greenhouse, the garage with the tank, a body container, the helipad on the roof. **Ridge and cave** (east): a rocky ridge with a cave dug into its flank (an entrance under an overhang, three chambers under the rock linked by passages, lit, the den with a mounted gun), a stair well in the last chamber down to the tunnel that ends on the mansion basement stairs. Every room has two lamps (lumens; one per room casts shadows in the estate and the cave); patrols in every alley, the estate and the cave, two guard groups, posts, 3 snipers, VIP spots in the three zones, 6 retrieval points, 6 start groups near the edge  **0.9.0**: walkable window ledges on every upper floor, gutters on the alley side of every village house of two floors or more, wood floors in the village, tile in the mansion, metal in the garage, sand in the greenhouse; a crawl vent from the alley into one house per row; the mansion's double front door and a high vent (hatches 2.8 m up in both wing walls, a duct under the hall ceiling, a crate under each hatch); the **smugglers' tunnel** from the village kiosk under the ravine and the plain to the gatehouse, with shafts and ladders in the kiosk, the ravine bed, the plain and the gatehouse and a keycard 3 door before the end; two vent shafts down into the cave chambers; keycard doors 1 (control room, side gate, kiosk), 2 (garage side door) and 3 (tunnel), carried by guards and lying on a market table, the cave den table and the bell tower; weapon chests (market, gatehouse, garage, cave den); lockers and body containers in every zone; a light switch in every building; about 70 tall grass fields; guards with pistols, SMGs, rifles and shotguns; patrol groups of 4 (estate perimeter) and 3 (front garden, market); retrieval models: helicopters (helipad, north plain), cars, crates. **0.10.0**: shaft rims are 45 cm with a 50 cm coping (a step you walk onto), the shaft ladders catch you from above (cave vents, tunnel shafts); every crawl hatch has a real duct outside the wall with a hatch at its end (2 m into the alley in the village, 4 m onto the lawn for the dining room); the ravine bed's rocks are flat-topped blocks on a parkour line at the gym metrics (a 45 cm step, a 220 cm climb block, a second one 1.5 m beyond to jump to, 100 cm vault blocks between the groups); turrets in sight on the gatehouse roof (the gate courtyard) and in the room before the control room's keycard door, besides the roof one. `hitmen_check_features.py` lists every placeable in the map (missing 0) |
+| `L_LDTest` | **San Lazaro**, one organic map on hills, about 240 x 210 m playable (`hitmen_sanlazaro.py`; the ground is a heightfield of 1 m cells, tiles tagged `HitmenTerrain`). Outside an irregular outline the ground rises into mountains (invisible walls on the outline). **Favela** (south on the minimap): five terraces up a hillside, small houses of 1 to 3 floors in rows along paved alleys, cross alleys with stairs up to the next terrace behind retaining walls, yards with low walls, roofs one floor high reached by a plank from the terrace above, planks between roofs of the same height; every facade has vaultable windows and a ledge band under them (hang and shimmy); a market with stalls and the radio, the alarm clock in an alley, a body container, street lamps on a breaker (keycard kiosk), a bell tower with a sniper. **Dry ravine** (across the middle, no water): rocks in its bed, two stone bridges arching from rim to rim, a high walkway between two watchtowers. **Mansion estate** (north) on a plateau, its grounds about 40 % smaller: the main gate with gatehouse, console, camera and a mounted gun on its tripod, a keycard side gate, a staff gate toward the ridge; the same three-floor house (rooms on both wings, a hall with the switchback stair, the sealed dining room with its vent hatch, the TV in the lounge, the keycard control room, the basement with the breaker and the turret panel down an outside stair well), a small hedge maze with a gazebo (3.5 m hedges, 30 cm thick: no walking along their tops), the greenhouse, the garage with the tank, a body container, the helipad on the roof. **Ridge and cave** (east): a rocky ridge (reached from the estate's north edge by a 23 m service tower with a ladder and a railed catwalk onto its plateau, where the two vents go down into the cave) with a cave dug into its flank (an entrance under an overhang, three chambers under the rock linked by passages, lit, the den with a mounted gun), a stair well in the last chamber down to the tunnel that ends on the mansion basement stairs. Every room has two lamps (lumens; one per room casts shadows in the estate and the cave); patrols in every alley, the estate and the cave, two guard groups, posts, 3 snipers, VIP spots in the three zones, 6 retrieval points, 6 start groups near the edge  **0.9.0**: walkable window ledges on every upper floor, gutters on the alley side of every village house of two floors or more, wood floors in the village, tile in the mansion, metal in the garage, sand in the greenhouse; a crawl vent from the alley into one house per row; the mansion's double front door and a high vent (hatches 2.8 m up in both wing walls, a duct under the hall ceiling, a crate under each hatch); the **smugglers' tunnel** from the village kiosk under the ravine and the plain to the gatehouse, with shafts and ladders in the kiosk, the ravine bed, the plain and the gatehouse and a keycard 3 door before the end; two vent shafts down into the cave chambers; keycard doors 1 (control room, side gate, kiosk), 2 (garage side door) and 3 (tunnel), carried by guards and lying on a market table, the cave den table and the bell tower; weapon chests (market, gatehouse, garage, cave den); lockers and body containers in every zone; a light switch in every building; about 70 tall grass fields; guards with pistols, SMGs, rifles and shotguns; patrol groups of 4 (estate perimeter) and 3 (front garden, market); retrieval models: helicopters (helipad, north plain), cars, crates. **0.10.0**: shaft rims are 45 cm with a 50 cm coping (a step you walk onto), the shaft ladders catch you from above (cave vents, tunnel shafts); every crawl hatch has a real duct outside the wall with a hatch at its end (2 m into the alley in the village, 4 m onto the lawn for the dining room); the ravine bed's rocks are flat-topped blocks on a parkour line at the gym metrics (a 45 cm step, a 220 cm climb block, a second one 1.5 m beyond to jump to, 100 cm vault blocks between the groups); turrets in sight on the gatehouse roof (the gate courtyard) and in the room before the control room's keycard door, besides the roof one. `hitmen_check_features.py` lists every placeable in the map (missing 0) |
 | `L_Empty_01`, `L_Empty_02` | Empty maps for the team |
 
 Every match map has one fixed exposure (`MatchExposure`, an unbound post process volume, EV100 -0.3): no eye
@@ -683,8 +717,17 @@ adaptation, so the image never drifts when you land, enter a room or leave a cav
   hard references to gameplay actors: the player controller binds to its pawn's components and
   pushes view models (inventory, abilities, vitals, carry, alert blips, emotes, spectator views)
   to `UHitmenUIEventSubsystem`; widgets bind to it, PlayerState and GameState only. NPC overhead
-  indicators are pushed by the NPC. Tick is only used for continuous work and disabled otherwise.
-- **Spawn once, show/hide.** Weapons and attachments are created at BeginPlay and hidden.
+  indicators are pushed by the NPC. Tick is only used for continuous work and disabled otherwise: periodic checks run
+  on timers (the VIP tracker, the stone, the NPCs' server checks every `RoutineCheckInterval`), the footstep fallback
+  ticks only for characters whose steps are not timed by their head bob, watcher avatars only while shown.
+- **Gameplay never calls the game mode.** It broadcasts to `UHitmenGameEventSubsystem` (`OnCharacterKilled`,
+  `OnVIPDelivered`, `OnVIPCarrierChanged`) and asks it (`CanDamage`, the game mode's damage policy; `GetRules`, the
+  game mode's rules on the server and the game state's replicated copy on clients). Game modes bind these in
+  `BindGameEvents` (InitGame). The game mode only exists on the server: what everyone sees goes through the game state.
+- **Game session.** `AHitmenGameSession` (every game mode): players register with the online room, its size caps the
+  logins, and the match phase is written in the room's settings (`HITMEN_PHASE`) for the room browser.
+- **Spawn once, show/hide.** Weapons and attachments are created at BeginPlay and hidden. Tracers and light bursts come
+  from a pool (`UHitmenCosmeticPool`): a finished one hides and is reused.
 - **Input lives in the PlayerController.** All Enhanced Input bindings are made in
   `AHitmenPlayerController`; the pawn only exposes functions, so the 3C Blueprint can be swapped.
 - **Server-authoritative.** Listen server; the server owns damage, AI, match state, pickups and

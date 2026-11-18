@@ -137,6 +137,9 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
 	void Juice_OnBodyStowed(int32 Count);
 
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_BodyStowed(int32 Count);
+
 	TWeakObjectPtr<AHitmenCharacterBase> AppliedOccupant;
 	float OpenCycleStart = -100.f;
 

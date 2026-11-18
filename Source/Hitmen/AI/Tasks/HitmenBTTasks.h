@@ -248,9 +248,9 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Hitmen", meta=(ClampMin="1", ClampMax="64"))
 	int32 CandidateCount = 16;
 
-	/** Above the floor: must be hidden from the target (a crouched guard's head). */
+	/** Above the floor: must be hidden from the target (the top of a crouched body; cover is 115 cm). */
 	UPROPERTY(EditAnywhere, Category="Hitmen", meta=(ClampMin="0", Units="cm"))
-	float CrouchedHeight = 105.f;
+	float CrouchedHeight = 108.f;
 
 	/** Above the floor: must see the target (a standing guard's eyes). */
 	UPROPERTY(EditAnywhere, Category="Hitmen", meta=(ClampMin="0", Units="cm"))
@@ -268,6 +268,22 @@ protected:
 	 *  out of the shooting range is fine (panic, shot at by someone it cannot see). */
 	UPROPERTY(EditAnywhere, Category="Hitmen")
 	bool bHideFromLastKnown = false;
+
+	/** Cover slots (barriers, low blocks tagged HitmenCover) are looked for this far; out of range, the guard advances
+	 *  to one nearer its target. */
+	UPROPERTY(EditAnywhere, Category="Hitmen", meta=(ClampMin="0", Units="cm"))
+	float SlotSearchRadius = 1500.f;
+
+	/** At most this many nearest slots get a path test. */
+	UPROPERTY(EditAnywhere, Category="Hitmen", meta=(ClampMin="1", ClampMax="32"))
+	int32 SlotPathTests = 6;
+
+	/** A slot whose path is longer than its straight distance times this is skipped (the cover is around a wall). */
+	UPROPERTY(EditAnywhere, Category="Hitmen", meta=(ClampMin="1"))
+	float MaxPathDetour = 1.8f;
+
+	/** Picks the best free cover slot that hides from ThreatEye; INDEX_NONE when none. */
+	int32 FindCoverSlot(class AHitmenNPC* NPC, const FVector& ThreatEye, const AActor* Threat, const FVector& ThreatLocation, bool bNeedShootingLine) const;
 
 	bool IsCoverFrom(const UWorld* World, const FVector& ThreatEye, const FVector& Floor, const AActor* Threat, const AActor* Self) const;
 	EBTNodeResult::Type FindHidingSpot(UBehaviorTreeComponent& OwnerComp) const;

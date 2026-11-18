@@ -43,6 +43,9 @@ public:
 
 	void SetMarkerTypeVisible(UHitmenMapMarkerType* Type, bool bVisible);
 
+	/** Shows your floor (on construct, and the pause menu on every open: the widget lives on between opens). */
+	void ShowYourFloor();
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
@@ -50,6 +53,16 @@ protected:
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual FReply NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+
+	/** One image per floor; the floor shown (your floor when the menu opens; the tabs or PageUp / PageDown change it). */
+	UPROPERTY(Transient)
+	TArray<FSlateBrush> FloorBrushes;
+	TArray<FText> FloorNames;
+	int32 ViewedFloor = 0;
+
+	/** The floor tabs on the left of the map square (local space), top tab first (the highest floor). */
+	void GetFloorTabs(const FGeometry& Geometry, TArray<FBox2D>& OutTabs) const;
 
 	/** UPROPERTY so GC keeps the map texture. */
 	UPROPERTY(Transient)
@@ -91,6 +104,7 @@ protected:
 	UFUNCTION() void HandleAbilityClicked(int32 Index);
 	UFUNCTION() void HandleKeycardClicked(int32 Index);
 	UFUNCTION() void HandleGodClicked(int32 Index);
+	UFUNCTION() void HandleOutsideViewClicked(int32 Index);
 
 	bool bGodMode = false;
 };

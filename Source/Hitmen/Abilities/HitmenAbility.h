@@ -204,7 +204,10 @@ protected:
 
 public:
 	/** Every machine: plays ActivatedFX at Location (from the component's activation multicast). */
-	void PlayActivatedFX(const FVector& Location) const;
+	virtual void PlayActivatedFX(const FVector& Location) const;
+
+	/** Server: Juice_OnEnded on every machine (component multicast); elsewhere: on this machine only. */
+	void PlayEndedJuice();
 protected:
 	AActor* SpawnOwnedActor(TSubclassOf<AActor> Class, const FTransform& Transform) const;
 	void PlayActivatedJuice(const FVector& Location) const;

@@ -1,6 +1,8 @@
 // Hitmen — behavior tree tasks
 
 #include "AI/Tasks/HitmenBTTasks.h"
+#include "AI/HitmenCoverSubsystem.h"
+#include "Hitmen.h"
 #include "Components/HitmenBodyCarryComponent.h"
 #include "World/Interactables/HitmenHidingSpot.h"
 #include "AI/HitmenAlertComponent.h"
@@ -18,7 +20,6 @@
 #include "Core/HitmenInterfaces.h"
 #include "Data/HitmenAnimSet.h"
 #include "Data/HitmenMatchRules.h"
-#include "Framework/HitmenGameModeBase.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "GameFramework/Character.h"
 #include "Components/CapsuleComponent.h"
@@ -186,7 +187,8 @@ void UBTTask_HitmenShoot::TickTask(UBehaviorTreeComponent& OwnerComp, uint8* Nod
 		return;
 	}
 
-	const FVector AimPoint = Target->GetActorLocation() + FVector::UpVector * AimHeightOffset;
+	// People are aimed at the chest; small things (a Goobyr) at their middle.
+	const FVector AimPoint = TargetCharacter ? Target->GetActorLocation() + FVector::UpVector * AimHeightOffset : Target->GetActorLocation();
 	if (AHitmenNPC* NPC = Cast<AHitmenNPC>(Pawn))
 	{
 		// Out of shooting range: keep aiming (focus) without firing; the background branch walks closer.
@@ -257,6 +259,85 @@ bool UBTTask_HitmenFindCover::IsCoverFrom(const UWorld* World, const FVector& Th
 	return bLowHidden && bHighClear;
 }
 
+namespace
+{
+	TAutoConsoleVariable<int32> CVarCoverLog(TEXT("HitmenAI.CoverLog"), 0, TEXT("1: log every cover decision of the guards (Output Log)."));
+}
+
+int32 UBTTask_HitmenFindCover::FindCoverSlot(AHitmenNPC* NPC, const FVector& ThreatEye, const AActor* Threat, const FVector& ThreatLocation, bool bNeedShootingLine) const
+{
+	UHitmenCoverSubsystem* Cover = UHitmenCoverSubsystem::Get(NPC);
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(NPC->GetWorld());
+	if (!Cover || !Nav)
+	{
+		return INDEX_NONE;
+	}
+	const float HalfHeight = NPC->GetCapsuleComponent() ? NPC->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+	const FVector Feet = NPC->GetActorLocation() - FVector(0.f, 0.f, HalfHeight);
+	const float Range = NPC->GetEffectiveShootingRange();
+	TArray<int32> Candidates;
+	Cover->GatherSlots(Feet, SlotSearchRadius, Candidates);
+	struct FScored { int32 Index; float Score; };
+	TArray<FScored> Scored;
+	int32 Rejected[4] = { 0, 0, 0, 0 };
+	for (const int32 Index : Candidates)
+	{
+		if (Cover->IsClaimedByOther(Index, NPC))
+		{
+			++Rejected[0];
+			continue;
+		}
+		const FHitmenCoverSlot& Slot = Cover->GetSlot(Index);
+		// The cover must stand between the slot and the threat (the slot is on the far side of it).
+		const FVector FromThreat = (Slot.Location - ThreatLocation).GetSafeNormal2D();
+		if (FVector::DotProduct(Slot.Normal, FromThreat) < 0.35f)
+		{
+			++Rejected[1];
+			continue;
+		}
+		const float ThreatDistance = FVector::Dist(Slot.Location, ThreatLocation);
+		if (ThreatDistance < MinTargetDistance || (bNeedShootingLine && ThreatDistance > Range))
+		{
+			++Rejected[2];
+			continue;
+		}
+		const bool bHidden = bNeedShootingLine ? IsCoverFrom(NPC->GetWorld(), ThreatEye, Slot.Location, Threat, NPC)
+			: NPC->GetWorld()->LineTraceTestByChannel(ThreatEye, Slot.Location + FVector(0.f, 0.f, CrouchedHeight), ECC_Visibility,
+				FCollisionQueryParams(SCENE_QUERY_STAT(HitmenCoverSlot), false, NPC));
+		if (!bHidden)
+		{
+			++Rejected[3];
+			if (CVarCoverLog.GetValueOnGameThread() > 2)
+			{
+				UE_LOG(LogHitmen, Display, TEXT("  slot %s normal %s not hidden from %s"), *Slot.Location.ToCompactString(), *Slot.Normal.ToCompactString(), *ThreatEye.ToCompactString());
+			}
+			continue;
+		}
+		// Near the guard first; a slot that takes it toward the threat is fine only when it must close in.
+		const float Toward = FVector::DotProduct((Slot.Location - Feet).GetSafeNormal2D(), (ThreatLocation - Feet).GetSafeNormal2D());
+		const bool bMustCloseIn = bNeedShootingLine && FVector::Dist(Feet, ThreatLocation) > Range;
+		const float Score = FVector::Dist(Feet, Slot.Location) * (bMustCloseIn ? 1.f : 1.f + 0.5f * FMath::Max(0.f, Toward));
+		Scored.Add({ Index, Score });
+	}
+	Scored.Sort([](const FScored& A, const FScored& B) { return A.Score < B.Score; });
+	if (CVarCoverLog.GetValueOnGameThread() > 0)
+	{
+		UE_LOG(LogHitmen, Display, TEXT("Cover %s: %d slots near, %d hide it (range %.0f; rejected: claimed %d, wrong side %d, distance %d, seen %d)"),
+			*NPC->GetName(), Candidates.Num(), Scored.Num(), Range, Rejected[0], Rejected[1], Rejected[2], Rejected[3]);
+	}
+	for (int32 Test = 0; Test < FMath::Min(Scored.Num(), SlotPathTests); ++Test)
+	{
+		const FHitmenCoverSlot& Slot = Cover->GetSlot(Scored[Test].Index);
+		FVector::FReal PathLength = 0.0;
+		if (Nav->GetPathLength(Feet, Slot.Location, PathLength) == ENavigationQueryResult::Success
+			&& PathLength <= FMath::Max(150.f, FVector::Dist(Feet, Slot.Location)) * MaxPathDetour)
+		{
+			return Scored[Test].Index;
+		}
+	}
+	return INDEX_NONE;
+}
+
 EBTNodeResult::Type UBTTask_HitmenFindCover::FindHidingSpot(UBehaviorTreeComponent& OwnerComp) const
 {
 	// Hiding from an unseen threat: any reachable spot near the guard, away from the threat, that hides a crouched
@@ -283,6 +364,17 @@ EBTNodeResult::Type UBTTask_HitmenFindCover::FindHidingSpot(UBehaviorTreeCompone
 	{
 		NPC->SetCoverLocation(Feet);
 		BB->SetValueAsVector(HitmenBBKeys::MoveLocation, Feet);
+		return EBTNodeResult::Succeeded;
+	}
+	// Real cover nearby (barriers, low walls): the best free slot.
+	if (const int32 Slot = FindCoverSlot(NPC, ThreatEye, nullptr, Threat, false); Slot != INDEX_NONE)
+	{
+		UHitmenCoverSubsystem* Cover = UHitmenCoverSubsystem::Get(NPC);
+		const FVector SlotLocation = Cover->GetSlot(Slot).Location;
+		NPC->ClearCover();
+		Cover->Claim(Slot, NPC);
+		NPC->SetCoverLocation(SlotLocation);
+		BB->SetValueAsVector(HitmenBBKeys::MoveLocation, SlotLocation);
 		return EBTNodeResult::Succeeded;
 	}
 	float BestScore = TNumericLimits<float>::Max();
@@ -352,9 +444,32 @@ EBTNodeResult::Type UBTTask_HitmenFindCover::ExecuteTask(UBehaviorTreeComponent&
 		const FVector CoverFloor = NPC->GetCoverLocation();
 		if (IsCoverFrom(NPC->GetWorld(), ThreatEye, CoverFloor, Target, NPC))
 		{
+			if (CVarCoverLog.GetValueOnGameThread() > 1)
+			{
+				UE_LOG(LogHitmen, Display, TEXT("Cover %s: stays"), *NPC->GetName());
+			}
 			return EBTNodeResult::Failed;
 		}
+		if (CVarCoverLog.GetValueOnGameThread() > 0)
+		{
+			UE_LOG(LogHitmen, Display, TEXT("Cover %s: cover lost (flanked or seen over it)"), *NPC->GetName());
+		}
 		NPC->ClearCover();
+	}
+	// Real cover nearby (barriers, low walls): the best free slot that hides it crouched and lets it shoot standing.
+	const int32 FoundSlot = FindCoverSlot(NPC, ThreatEye, Target, Target->GetActorLocation(), true);
+	if (CVarCoverLog.GetValueOnGameThread() > 0)
+	{
+		UE_LOG(LogHitmen, Display, TEXT("Cover %s: slot %d"), *NPC->GetName(), FoundSlot);
+	}
+	if (const int32 Slot = FoundSlot; Slot != INDEX_NONE)
+	{
+		UHitmenCoverSubsystem* Cover = UHitmenCoverSubsystem::Get(NPC);
+		const FVector SlotLocation = Cover->GetSlot(Slot).Location;
+		Cover->Claim(Slot, NPC);
+		NPC->SetCoverLocation(SlotLocation);
+		BB->SetValueAsVector(HitmenBBKeys::MoveLocation, SlotLocation);
+		return EBTNodeResult::Succeeded;
 	}
 	const float Range = NPC->GetEffectiveShootingRange();
 	const FVector Origin = NPC->GetActorLocation();

@@ -84,6 +84,63 @@ public:
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="AI")
 	TSoftObjectPtr<UHitmenWeaponData> DefaultGuardWeapon;
 
+	// ---- Destruction (blasts break pieces and dig craters; each piece also has its own toggle) ----
+	/** Walls with a destructible component (and breakable walls) break. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction")
+	bool bDestroyWalls = true;
+
+	/** Cover barriers break, piece by piece. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction")
+	bool bDestroyCover = true;
+
+	/** Destructible props (crates, fences) break. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction")
+	bool bDestroyProps = true;
+
+	/** Blasts dig craters in deformable ground (terrain tiles). */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction")
+	bool bGroundCraters = true;
+
+	/** Craters kept (the oldest stay dug; new ones are refused past this, for the network and the frame time). */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction", meta=(ClampMin="0", ClampMax="256"))
+	int32 MaxCraters = 64;
+
+	/** Every explosion breaks destructible pieces within its radius times this... */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction", meta=(ClampMin="0", ClampMax="2"))
+	float BlastDestructionRadiusShare = 0.6f;
+
+	/** ...and, when it does at least MinCraterBlastDamage, digs a crater its radius times this wide... */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction", meta=(ClampMin="0", ClampMax="2"))
+	float BlastCraterRadiusShare = 0.3f;
+
+	/** ...and the crater's radius times this deep. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction", meta=(ClampMin="0", ClampMax="1"))
+	float BlastCraterDepthShare = 0.25f;
+
+	/** Weaker explosions leave the ground alone. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction", meta=(ClampMin="0"))
+	float MinCraterBlastDamage = 100.f;
+
+	/** A crater is never deeper than its radius times this (its sides stay a walkable slope). */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Destruction", meta=(ClampMin="0.05", ClampMax="1"))
+	float CraterMaxDepthRatio = 0.3f;
+
+	// ---- Cover (guards and players crouch behind low cover) ----
+	/** Low cover gives guards slots this far apart along its faces (barriers and blocks tagged HitmenCover). */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Cover", meta=(ClampMin="30", Units="cm"))
+	float CoverSlotSpacing = 100.f;
+
+	/** A slot is this far out from the cover's face (where a crouched guard's feet go). */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Cover", meta=(ClampMin="20", Units="cm"))
+	float CoverSlotStandOff = 40.f;
+
+	/** Only cover from this high (to hide a crouched body) up to MaxCoverHeight (still shot over standing) gets slots. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Cover", meta=(ClampMin="0", Units="cm"))
+	float MinCoverHeight = 80.f;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Cover", meta=(ClampMin="0", Units="cm"))
+	float MaxCoverHeight = 170.f;
+
 	// ---- Visuals ----
 	/** Unlit additive material for bullet tracers (vector "Color", scalar "Opacity"). */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Visuals")
@@ -164,6 +221,18 @@ public:
 	 *  security cameras (marker kinds on the NPCs layer). */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Maps")
 	bool bMinimapShowNPCs = true;
+
+	/** Map floors measured above the ground read it from a grid of this cell size (traced once per map). */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Maps", meta=(ClampMin="100", Units="cm"))
+	float MapTerrainGridCell = 200.f;
+
+	/** You are on an underground map floor (tunnels, caves) only with the ground at least this far above your feet. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Maps", meta=(ClampMin="0", Units="cm"))
+	float MapUndergroundCover = 150.f;
+
+	/** Markers and NPCs on another floor than the one shown are drawn this faint. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Maps", meta=(ClampMin="0", ClampMax="1"))
+	float MapOtherFloorOpacity = 0.3f;
 
 	/** Minimap: a vision cone in front of each NPC drawn, fading out toward its sight radius. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Maps", meta=(EditCondition="bMinimapShowNPCs"))

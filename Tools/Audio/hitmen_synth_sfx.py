@@ -1,6 +1,7 @@
-"""Synthesized sounds the sound packs do not cover (headshot, hamster squeaks, zipline clamp and cable loop), written as
+"""Synthesized sounds the sound packs do not cover (headshot, Goobyr squeaks, zipline clamp and cable loop, the tank's
+engine, tracks, turret, start-up, shut-down, reload clank and ricochet, the chandelier's rope snap and crash), written as
 16-bit mono WAVs into Tools/Audio/Synth. Re-run to regenerate; Tools/Editor/hitmen_patch_0100.py (step "sounds") and
-hitmen_patch_0110.py (step "zipline") import them.
+hitmen_patch_0110.py (step "zipline") and hitmen_patch_0120.py (steps "tank_sound", "chandelier") import them.
 
     python Tools/Audio/hitmen_synth_sfx.py
 """
@@ -94,6 +95,126 @@ def zipline_loop(rng):
     return loop
 
 
+def tank_engine_loop(rng):
+    """A diesel idle, 2 s, seamless: a low firing pulse (27 Hz, whole cycles over the clip), its harmonics and a
+    breathy intake rumble. The tank raises its pitch and volume with speed."""
+    seconds = 2.0
+    time = t(seconds)
+    pulse = (0.5 + 0.5 * np.sin(2 * np.pi * 27.0 * time)) ** 6
+    body = sum(a * np.sin(2 * np.pi * f * time) for f, a in ((27.0, 0.9), (54.0, 0.6), (81.0, 0.35), (108.0, 0.2), (162.0, 0.1)))
+    rumble = bandpass_noise(seconds, 40, 400, rng) * 0.8
+    return body * (0.6 + 0.4 * pulse) + rumble * (0.7 + 0.3 * pulse)
+
+
+def tank_track_loop(rng):
+    """Tracks rolling, 2 s, seamless: steel links clattering over the sprockets (a click train), a grinding squeal."""
+    seconds = 2.0
+    time = t(seconds)
+    clicks = (0.5 + 0.5 * np.sin(2 * np.pi * 14.0 * time)) ** 30
+    clatter = bandpass_noise(seconds, 900, 5000, rng) * clicks * 2.0
+    grind = bandpass_noise(seconds, 200, 1400, rng) * 0.5
+    squeal = np.sin(2 * np.pi * 1350.0 * time + 2.0 * np.sin(2 * np.pi * 3.0 * time)) * 0.06
+    return clatter + grind + squeal
+
+
+def tank_turret_loop(rng):
+    """The turret's traverse motor, 1 s, seamless: an electric whine with its gear hum."""
+    seconds = 1.0
+    time = t(seconds)
+    whine = sum(a * np.sin(2 * np.pi * f * time) for f, a in ((420.0, 0.5), (840.0, 0.25), (1260.0, 0.1)))
+    gears = bandpass_noise(seconds, 150, 900, rng) * (0.6 + 0.4 * np.sin(2 * np.pi * 20.0 * time))
+    return whine + gears * 0.4
+
+
+def tank_startup(rng):
+    """The engine catching: starter cranks, a cough, then the idle swelling in (1.6 s)."""
+    time = t(1.6)
+    crank = bandpass_noise(1.6, 80, 600, rng) * (0.5 + 0.5 * np.sin(2 * np.pi * 9.0 * time)) ** 4
+    crank *= np.clip(1.0 - (time - 0.7) * 3.0, 0.0, 1.0)
+    rate = 18.0 + 9.0 * np.clip((time - 0.6) / 0.6, 0.0, 1.0)
+    phase = 2 * np.pi * np.cumsum(rate) / RATE
+    idle = (np.sin(phase) * 0.9 + np.sin(2 * phase) * 0.5) * np.clip((time - 0.55) * 2.5, 0.0, 1.0)
+    cough = bandpass_noise(1.6, 60, 900, rng) * np.exp(-((time - 0.62) / 0.05) ** 2) * 3.0
+    return crank + idle + cough
+
+
+def tank_shutdown(rng):
+    """The engine dying: the idle slows and fades, a last sigh of air (1.2 s)."""
+    time = t(1.2)
+    rate = 27.0 * np.clip(1.0 - time / 1.1, 0.15, 1.0)
+    phase = 2 * np.pi * np.cumsum(rate) / RATE
+    idle = (np.sin(phase) * 0.9 + np.sin(2 * phase) * 0.4) * np.clip(1.0 - time / 1.15, 0.0, 1.0)
+    sigh = bandpass_noise(1.2, 300, 3000, rng) * np.exp(-((time - 1.0) / 0.12) ** 2) * 0.6
+    return idle + sigh
+
+
+def tank_reload(rng):
+    """The breech closing: a heavy metal clank (struck partials) after a short slide (0.6 s)."""
+    time = t(0.6)
+    slide = bandpass_noise(0.6, 500, 3000, rng) * np.clip(1.0 - np.abs(time - 0.12) / 0.12, 0.0, 1.0) * 0.5
+    hit = time >= 0.25
+    struck = sum(a * np.sin(2 * np.pi * f * time) for f, a in ((180.0, 1.0), (410.0, 0.7), (733.0, 0.5), (1310.0, 0.3)))
+    clank = struck * np.exp(-np.maximum(time - 0.25, 0.0) * 14.0) * hit
+    thud = bandpass_noise(0.6, 40, 300, rng) * np.exp(-np.maximum(time - 0.25, 0.0) * 30.0) * hit * 1.5
+    return slide + clank + thud
+
+
+def ricochet(rng):
+    """A bullet glancing off armour: a sharp ping that bends down in pitch (0.35 s)."""
+    time = t(0.35)
+    freq = 3200.0 - 1800.0 * (time / 0.35)
+    phase = 2 * np.pi * np.cumsum(freq) / RATE
+    ping = np.sin(phase) * np.exp(-time * 9.0)
+    tick = bandpass_noise(0.35, 2000, 9000, rng) * np.exp(-time * 60.0) * 0.8
+    return ping + tick
+
+
+def rope_snap(rng):
+    """A rope giving way: a few fibre ticks, then a dry whip-crack and a short creak of the hook (0.45 s)."""
+    time = t(0.45)
+    out = np.zeros_like(time)
+    for start, amp in ((0.0, 0.25), (0.025, 0.35), (0.045, 0.3)):
+        tick = bandpass_noise(0.012, 1500, 7000, rng) * np.exp(-t(0.012) / 0.003) * amp
+        i = int(start * RATE)
+        out[i:i + len(tick)] += tick
+    crack_at = int(0.07 * RATE)
+    crack = bandpass_noise(0.06, 600, 6000, rng) * np.exp(-t(0.06) / 0.012)
+    out[crack_at:crack_at + len(crack)] += crack * 1.3
+    creak_time = time[crack_at:] - time[crack_at]
+    freq = 420.0 - 160.0 * creak_time / creak_time[-1]
+    creak = np.sin(2 * np.pi * np.cumsum(freq) / RATE) * np.exp(-creak_time / 0.12) * 0.25
+    creak *= 1.0 + 0.6 * np.sign(np.sin(2 * np.pi * 31 * creak_time))
+    out[crack_at:] += creak
+    return out
+
+
+def chandelier_crash(rng):
+    """A chandelier hitting the floor: a heavy thump, glass shattering (many short bright tinkles) and brass rattling
+    down (1.6 s)."""
+    time = t(1.6)
+    thump = np.sin(2 * np.pi * (70 + 40 * np.exp(-time / 0.05)) * time) * np.exp(-time / 0.09) * 1.2
+    smash = bandpass_noise(1.6, 1800, 12000, rng) * np.exp(-time / 0.18) * 0.9
+    glass = np.zeros_like(time)
+    for _ in range(140):
+        start = rng.exponential(0.22)
+        if start > 1.4:
+            continue
+        freq = rng.uniform(2800, 9500)
+        length = rng.uniform(0.03, 0.12)
+        local = t(length)
+        tinkle = np.sin(2 * np.pi * freq * local) * np.exp(-local / (length / 3)) * rng.uniform(0.1, 0.45) * np.exp(-start / 0.5)
+        i = int(start * RATE)
+        glass[i:i + len(tinkle)] += tinkle[:len(glass) - i]
+    rattle = np.zeros_like(time)
+    for _ in range(18):
+        start = rng.uniform(0.05, 0.9)
+        local = t(0.08)
+        hit = sum(np.sin(2 * np.pi * f * local) for f in (820, 1370, 2140)) * np.exp(-local / 0.025) * rng.uniform(0.1, 0.3)
+        i = int(start * RATE)
+        rattle[i:i + len(hit)] += hit
+    return thump + smash + glass + rattle
+
+
 def main():
     rng = np.random.default_rng(7)
     write("SW_Headshot", headshot(rng))
@@ -102,6 +223,15 @@ def main():
     write("SW_HamsterSqueak_03", squeak(rng, 2100, 1700, 0.18))
     write("SW_ZiplineEnter", zipline_enter(rng))
     write("SW_ZiplineLoop", zipline_loop(rng))
+    write("SW_TankEngineLoop", tank_engine_loop(rng))
+    write("SW_TankTrackLoop", tank_track_loop(rng))
+    write("SW_TankTurretLoop", tank_turret_loop(rng))
+    write("SW_TankStartup", tank_startup(rng))
+    write("SW_TankShutdown", tank_shutdown(rng))
+    write("SW_TankReload", tank_reload(rng))
+    write("SW_Ricochet", ricochet(rng))
+    write("SW_RopeSnap", rope_snap(rng))
+    write("SW_ChandelierCrash", chandelier_crash(rng))
 
 
 if __name__ == "__main__":

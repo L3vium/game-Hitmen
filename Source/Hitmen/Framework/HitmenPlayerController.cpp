@@ -1,6 +1,9 @@
 // Hitmen — player controller
 
 #include "Framework/HitmenPlayerController.h"
+#include "UI/HitmenMapFloorSubsystem.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/HitmenCoverComponent.h"
 #include "Core/HitmenText.h"
 #include "StatusEffects/HitmenStatusEffectComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -272,6 +275,8 @@ void AHitmenPlayerController::SetupInputComponent()
 	{
 		InputComponent->BindKey(Key, IE_Pressed, this, &AHitmenPlayerController::HandleCheatKey);
 	}
+	// F10: the outside view (debug, local only).
+	InputComponent->BindKey(EKeys::F10, IE_Pressed, this, &AHitmenPlayerController::HitmenOutsideView);
 	// Watching: on AZERTY the number row types & e-acute " without Shift; Windows reports those keys, never One / Two /
 	// Three, so the views also listen to them (and to the numpad).
 	const FKey DigitKeys[] = { EKeys::Ampersand, EKeys::E_AccentAigu, EKeys::Quote, EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree };
@@ -294,6 +299,22 @@ void AHitmenPlayerController::HandleSpectatorDigitKey(FKey Key)
 	else
 	{
 		HandleSpectatorFreeView();
+	}
+}
+
+void AHitmenPlayerController::HitmenOutsideView()
+{
+	const AHitmenGameState* GS = GetWorld()->GetGameState<AHitmenGameState>();
+	AHitmenPlayerCharacter* Hitman = Cast<AHitmenPlayerCharacter>(GetPawn());
+	if (!GS || !GS->AreDebugCommandsAllowed() || !Hitman || IsGameplayInputBlocked())
+	{
+		return;
+	}
+	UHitmenSoundLibrary::PlayHitmenSound2D(this, EHitmenSound::UIClick);
+	Hitman->SetOutsideView(!Hitman->IsOutsideView());
+	if (UHitmenUIEventSubsystem* UI = UHitmenUIEventSubsystem::Get(this))
+	{
+		UI->SetOutsideView(Hitman->IsOutsideView());
 	}
 }
 
@@ -510,6 +531,11 @@ void AHitmenPlayerController::BindHUDSources(APawn* InPawn)
 	HUDAbilities = InPawn->FindComponentByClass<UHitmenAbilityComponent>();
 	HUDHealth = InPawn->FindComponentByClass<UHitmenHealthComponent>();
 	HUDCarry = InPawn->FindComponentByClass<UHitmenBodyCarryComponent>();
+	HUDCover = InPawn->FindComponentByClass<UHitmenCoverComponent>();
+	if (UHitmenCoverComponent* Cover = HUDCover.Get())
+	{
+		Cover->OnCoverChanged.AddUniqueDynamic(this, &AHitmenPlayerController::HandleHUDCoverChanged);
+	}
 	if (UHitmenInventoryComponent* Inventory = HUDInventory.Get())
 	{
 		Inventory->OnInventoryChanged.AddUniqueDynamic(this, &AHitmenPlayerController::HandleHUDInventoryChanged);
@@ -531,6 +557,14 @@ void AHitmenPlayerController::BindHUDSources(APawn* InPawn)
 	GetWorldTimerManager().SetTimer(HUDRefreshTimer, this, &AHitmenPlayerController::RefreshHUDViews, HUDRefreshInterval, true);
 }
 
+void AHitmenPlayerController::HandleHUDCoverChanged(bool bInCover)
+{
+	if (UHitmenUIEventSubsystem* UI = UHitmenUIEventSubsystem::Get(this))
+	{
+		UI->SetInCover(bInCover);
+	}
+}
+
 void AHitmenPlayerController::UnbindHUDSources()
 {
 	if (UHitmenInventoryComponent* Inventory = HUDInventory.Get())
@@ -546,6 +580,12 @@ void AHitmenPlayerController::UnbindHUDSources()
 	{
 		Carry->OnCarryChanged.RemoveAll(this);
 	}
+	if (UHitmenCoverComponent* Cover = HUDCover.Get())
+	{
+		Cover->OnCoverChanged.RemoveAll(this);
+	}
+	HandleHUDCoverChanged(false);
+	HUDCover = nullptr;
 	HUDInventory = nullptr;
 	HUDAbilities = nullptr;
 	HUDHealth = nullptr;
@@ -644,11 +684,20 @@ void AHitmenPlayerController::PublishEmotes(APawn* InPawn)
 
 void AHitmenPlayerController::RefreshHUDViews()
 {
+	PushVehicleView();
 	UHitmenUIEventSubsystem* UI = UHitmenUIEventSubsystem::Get(this);
 	const APawn* ViewPawn = GetPawn();
 	if (!UI || !ViewPawn)
 	{
 		return;
+	}
+
+	// The map floor under your feet (the minimap follows it).
+	if (UHitmenMapFloorSubsystem* Floors = UHitmenMapFloorSubsystem::Get(this))
+	{
+		const ACharacter* Body = Cast<ACharacter>(ViewPawn);
+		const float HalfHeight = Body && Body->GetCapsuleComponent() ? Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.f;
+		UI->SetMapFloor(Floors->FindFloorAt(ViewPawn->GetActorLocation() - FVector(0.f, 0.f, HalfHeight)));
 	}
 
 	// Abilities (cooldowns tick down, so they are polled at the HUD refresh rate).
@@ -1533,8 +1582,9 @@ namespace
 {
 	bool DebugAllowed(const UWorld* World)
 	{
-		const AHitmenGameModeBase* GM = World ? World->GetAuthGameMode<AHitmenGameModeBase>() : nullptr;
-		return GM && GM->AllowsDebugCommands();
+		// The game mode's CheatAccess, mirrored on the game state (InitGameState).
+		const AHitmenGameState* GS = World ? World->GetGameState<AHitmenGameState>() : nullptr;
+		return GS && World->GetNetMode() != NM_Client && GS->AreDebugCommandsAllowed();
 	}
 }
 
@@ -1917,7 +1967,6 @@ void AHitmenPlayerController::PlayerTick(float DeltaTime)
 	{
 		GetPawn()->AddMovementInput(FVector::UpVector, (bFlyUpHeld ? 1.f : 0.f) - (bFlyDownHeld ? 1.f : 0.f));
 	}
-	PushVehicleView();
 	if (IsLocalController())
 	{
 		UpdateSecurityFeed(DeltaTime);

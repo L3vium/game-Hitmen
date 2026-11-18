@@ -75,6 +75,7 @@ protected:
 	float Pulse = 0.f;
 	float LowHealth = 0.f;
 	float HiddenAlpha = 0.f;
+	float CoverAlpha = 0.f;
 	float HealthRatio = 1.f;
 	float HeartbeatTimer = 0.f;
 	float LastDamageYaw = 0.f;

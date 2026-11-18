@@ -29,6 +29,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Hitmen|Melee")
 	bool TryStealthKill();
 
+	/** Unaware victim the owner could drop onto from above right now (falling, or standing on a ledge over it). */
+	UFUNCTION(BlueprintPure, Category="Hitmen|Melee")
+	AHitmenCharacterBase* FindAirTakedownTarget() const;
+
+	/** Local: starts a takedown from above if possible. */
+	UFUNCTION(BlueprintCallable, Category="Hitmen|Melee")
+	bool TryAirTakedown();
+
 protected:
 	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Melee|Punch", meta=(ClampMin="0"))
 	float PunchDamage = 20.f;
@@ -59,6 +67,49 @@ protected:
 
 	UFUNCTION(Server, Reliable)
 	void Server_StealthKill(AHitmenCharacterBase* Victim);
+
+	// ---- Takedown from above (jump or drop onto an unaware NPC) ----
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Melee|AirTakedown")
+	bool bAirTakedowns = true;
+
+	/** Falling: the victim must be within this distance horizontally. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Melee|AirTakedown", meta=(ClampMin="0", Units="cm"))
+	float AirTakedownMaxHorizontal = 250.f;
+
+	/** Standing on a ledge: a victim below within this distance horizontally, in front of the view. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Melee|AirTakedown", meta=(ClampMin="0", Units="cm"))
+	float AirTakedownLedgeReach = 350.f;
+
+	/** The victim's feet must be this far below the attacker's (cm), at least... */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Melee|AirTakedown", meta=(ClampMin="0", Units="cm"))
+	float AirTakedownMinDrop = 120.f;
+
+	/** ...and at most this far. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Melee|AirTakedown", meta=(ClampMin="0", Units="cm"))
+	float AirTakedownMaxDrop = 900.f;
+
+	/** Speed of the drop onto the victim (its time is clamped between 0.2 and 0.7 s). */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Melee|AirTakedown", meta=(ClampMin="100", Units="cm/s"))
+	float AirTakedownDropSpeed = 1400.f;
+
+	/** After the landing strike, the attacker stays in the takedown this long. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Melee|AirTakedown", meta=(ClampMin="0", Units="s"))
+	float AirTakedownRecoverTime = 0.6f;
+
+	/** View shake of the attacker when it lands on the victim. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|Melee|AirTakedown", meta=(ClampMin="0"))
+	float AirTakedownLandingShake = 1.2f;
+
+	UFUNCTION(Server, Reliable)
+	void Server_AirTakedown(AHitmenCharacterBase* Victim);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_PlayAirTakedown(AHitmenCharacterBase* Victim, float DropTime);
+
+	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
+	void Juice_OnAirTakedown(AHitmenCharacterBase* Victim);
+
+	bool IsValidAirTakedownVictim(const AHitmenCharacterBase* Victim, float& OutHorizontal) const;
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayPunch(bool bHit, FVector_NetQuantize HitLocation);
@@ -142,6 +193,10 @@ public:
 	FVector BlendFrom = FVector::ZeroVector;
 	FVector BlendTo = FVector::ZeroVector;
 	float BlendStart = 0.f;
+	/** Length of the running blend (the takedown blend, or the drop of a takedown from above). */
+	float BlendDuration = 0.f;
+	/** The running blend is a drop: height falls like a body (ease in), no sweep. */
+	bool bBlendIsDrop = false;
 	void UpdateTakedownBlend();
 
 	UFUNCTION(Client, Reliable)

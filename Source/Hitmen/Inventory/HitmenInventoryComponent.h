@@ -197,5 +197,8 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category="Hitmen|Juice")
 	void Juice_OnAmmoPickedUp(UHitmenWeaponData* Weapon, int32 Amount);
 
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_AmmoPickedUp(UHitmenWeaponData* Weapon, int32 Amount);
+
 	int32 LastActiveSlot = INDEX_NONE;
 };

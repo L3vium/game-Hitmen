@@ -5,6 +5,134 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-18
+
+### Added
+- `UHitmenGameEventSubsystem`: gameplay broadcasts kills, VIP delivery and VIP carrier changes and asks for the damage
+  policy and the rules; game modes bind them (`BindGameEvents`). No gameplay code calls a game mode any more. The
+  rules are replicated on the game state (clients read the real ones).
+- `AHitmenGameSession` (every game mode): players register with the online room, its size caps logins, the match phase
+  is advertised in the room's settings.
+- `UHitmenCosmeticPool`: tracers, smoke trails and light bursts are reused instead of spawned per shot.
+- Blueprint conventions tooling: `OrganizeBlueprint`, `CommentEventChains`, `AuditBlueprint`, `GetBlockColor` (all 7
+  colours) on `UHitmenBlueprintGraphTools`; `Tools/Editor/hitmen_check_blueprints.py` (all 128 Blueprints organized,
+  `problems 0`).
+- Chandeliers (`AHitmenChandelier`, `BP_Chandelier`): shoot the rope (or blast next to it) and it falls, killing whoever
+  stands under it (credited to the shooter); the snap and the crash are heard (guards come to look), its light goes
+  out, a Hazard on the maps. The fall replays from a replicated start time on every machine; late joiners find it
+  down. Gym: a gantry in the AI pen with a guard under one of two; San Lazaro: six, over VIP spots and guard starts
+  indoors (`place_chandeliers`). Synthesized snap and crash (`SW_RopeSnap`, `SW_ChandelierCrash`).
+- Goobyr gun fires a Goobyr itself, one per shot (`AHitmenWeapon_Creature`, weapon data `CreatureClass`,
+  `CreatureLaunchLift`; `BP_Weapon_Creature`). The critter (`AHitmenGoobyr`, was `AHitmenHamster`; `BP_Goobyr` in
+  `Characters/Goobyr`) hops up ledges toward its prey, leaps on (`LeapRange`, `LeapArc`) and clings to a bone
+  (`ClingBones`) biting; guards shake it off (`NPCShakeOffTime`, `ShakeOffSpeed`, `StunTime`), players tear it off with
+  `F` ("Shake off"). Replicated state and cling spot; no Tick (timers). Juice hooks `Juice_OnLaunched`, `_OnLanded`,
+  `_OnLeap`, `_OnLatched`, `_OnBite`, `_OnShakenOff`, `_OnVanished`.
+- Cover: `AHitmenCoverBarrier` (`BP_CoverBarrier`, styles `DA_CoverStyle_Jersey`, `_Sandbags`, `_Crates`,
+  `_MetalBarrier`, `_Planter`; `UHitmenCoverStyle`), 115 cm; `UHitmenCoverSubsystem` cover slots (barriers and any
+  actor tagged `HitmenCover`, Project Settings -> Hitmen -> Cover); `UHitmenCoverComponent` on the player (in-cover mark
+  under the crosshair, aiming pops you over it: `bAimPopsOverCover`); LD tab button "Cover 115"; a cover range in the
+  gym (one barrier of each style, two guards on duty) and 18 barriers in San Lazaro (market, plain, gate court,
+  estate, garden, cave hall and den).
+- NPC vertical sight: `MaxSightElevationUp` (20°), `AlertedSightElevationUp` (45°), `MaxSightElevationDown` (60°),
+  `UpwardFocalElevation`, `UpwardRateMultiplier`; applied to every sight cone test of an NPC
+  (`AHitmenAIController::GetSightElevationLimits`).
+- Takedown from above (`UHitmenMeleeComponent::FindAirTakedownTarget` / `TryAirTakedown`, `Server_AirTakedown`,
+  `Multicast_PlayAirTakedown`, `Juice_OnAirTakedown`): falling onto an unaware NPC, or standing on a ledge over one,
+  `F` drops you onto it (`bAirTakedowns`, `AirTakedownMaxHorizontal`, `AirTakedownLedgeReach`, `AirTakedownMinDrop`,
+  `AirTakedownMaxDrop`, `AirTakedownDropSpeed`, `AirTakedownRecoverTime`, `AirTakedownLandingShake`); prompt
+  "Takedown from above".
+- Debug outside view: `F10`, the debug tools (VIEWS) and the console `HitmenOutsideView`, where cheats are allowed;
+  a third-person camera behind you (`OutsideViewDistance`, `OutsideViewOffset`, `OutsideViewBlendTime` on the player),
+  your body and your gun in its hand as the others see them, aim through the camera from the eye
+  (`AHitmenPlayerCharacter::GetOutsideViewAim`); a row in the cheat panel.
+- Systemic explosions: `UHitmenCombatLibrary::Explode` / `ExplodeWithDestruction` is the one explosion: damage,
+  impulses, chained barrels, breakable walls, noise, and now destruction and craters (`FHitmenBlastDestruction`, from
+  the explosion by default: `BlastDestructionRadiusShare`, `BlastCraterRadiusShare`, `BlastCraterDepthShare`,
+  `MinCraterBlastDamage`). Tank shells, rockets, grenades, C4, barrels and a destroyed tank all go through it.
+- Destruction: `UHitmenDestructibleComponent` (category Wall / Cover / Prop, per-piece toggle, blast strength,
+  bullets, juice; instanced owners break piece by piece; replicated), `UHitmenDestructionSubsystem`,
+  `AHitmenDestructibleProp` (`BP_DestructibleCrate`, `BP_DestructibleFence`); cover barriers are destructible and
+  give up the slots of broken pieces. Switches in Project Settings -> Hitmen -> Destruction (`bDestroyWalls`,
+  `bDestroyCover`, `bDestroyProps`, `bGroundCraters`).
+- Craters: `AHitmenTerrainTile` (`BP_TerrainTile`, GeometryFramework dynamic mesh): San Lazaro's 25 heightfield tiles
+  dig, a generated dirt mound in the gym's new destruction yard; replicated crater list on the game state
+  (`MaxCraters`, `CraterMaxDepthRatio`).
+- Tank: engine, tracks and turret loops, start-up, shut-down, reload clank and ricochet sounds (synthesized,
+  `Tools/Audio/hitmen_synth_sfx.py`); a destroyed vehicle blows up like an explosive (`DestroyedExplosionRadius`,
+  `DestroyedExplosionDamage`, `DestroyedExplosionFX`, `DestroyedExplosionSound`).
+- Gym destruction yard behind the tank (dirt mound, a block wall, cover, crates, a fence).
+- Map floors: `DA_Map` -> `Floors` (`FHitmenMapFloor`: name, mode above the ground / absolute / underground, cut
+  height, depth, band, region, image) and `MapResolution`; `UHitmenContentTools::DetectMapFloors` (storeys from indoor
+  floors, underground levels from passages the navmesh reaches) / `BakeMapFloors` / `GenerateMapForEditorLevel`, LD
+  tab buttons **Detect floors + map** and **Generate map**; the minimap follows your floor, the pause map has floor
+  tabs and PageUp / PageDown (`UHitmenMapFloorSubsystem`, `MapTerrainGridCell`, `MapUndergroundCover`,
+  `MapOtherFloorOpacity`). San Lazaro bakes 7 floors (2 underground, ground, 4 up).
+- San Lazaro: the way up the ridge to its vents (`build_ridge_route`: a 23 m service tower with a ladder and a railed
+  catwalk onto the plateau).
+- `Tools/Editor/hitmen_check_walls.py`: no wall top you can stand on within reach (`problems 0`).
+- `Tools/Editor/hitmen_patch_0120.py` (steps goobyr, gym_armoury, cover, cover_gym, cover_ldtest, cover_rebuild, tank_sound, destruction,
+  destruction_gym, terrain_ldtest, sanlazaro, gym_walls) and `Tools/Editor/hitmen_check_labels.py` (labels
+  printed on top of each other; `problems 0`).
+
+- Window vault through a low opening: a vault, climb-over or hang whose top has a lintel lower than a standing body
+  crouches on the way through and stands up past it (`bCrouchThroughLowOpenings`, `LowOpeningClearance` on the
+  movement component, `LowOpeningEyeMargin` on the player; `IsLowOpeningPass`). `HitmenTraverse` logs its plan.
+
+- `BuildGame.bat` (double-click: both player builds, the Shipping zip for the release, the last 3 symbol folders),
+  `Tools/Packaging/publish_release.ps1` (GitHub release of the Shipping build; older releases removed) and
+  `GetLatestBuild.bat` (downloads the latest release; no Unreal, no login).
+
+### Changed
+- Ticks: the VIP tracker, the stone and the NPCs' server checks run on timers; the footstep fallback no longer ticks
+  for the local player; watcher avatars tick only while shown or voicing; the spectator stops tracing its bounds while
+  still; the vehicle HUD view rides on the HUD refresh; the circuit breaker never ticks.
+- `EQ_HitmenSearch` is `EQS_HitmenSearch` (the EQS_ prefix); `CR_`, `SCM_`, `PCG_` in the prefix table.
+- Builds are no longer committed (`Builds/` is ignored): the Shipping build is a GitHub release, the Development
+  build stays local. The repository history no longer holds old builds nor the Unity-era binaries (Git LFS from
+  29.8 GB to about 2 GB).
+- Walls are 30 cm thick (estate, bell tower, start shelters, the gym's low wall): thinner than the 40 cm a top needs to
+  stand on, so they are climbed over, never walked along (`THIN_WALL`); the hedge maze is 30 cm thick and 3.5 m high
+  (out of reach of a jump and a grab: it stays a maze).
+- Guards take cover at cover slots first (`UBTTask_HitmenFindCover`: `SlotSearchRadius`, `SlotPathTests`,
+  `MaxPathDetour`; a claimed slot is never shared; out of range they advance to a slot nearer their target), also when
+  hiding from an unseen shooter; the crouched test height is 108 cm.
+- Crouch pose deeper (`CrouchPelvisDrop` 56, `CrouchSpineLean` 26): the crouched body, hit boxes included, stays
+  under the 110 cm crouched capsule (it reached 131 cm).
+- PCG cover line: 115 cm cover (was 110), new lines are tagged `HitmenCover`.
+- Head bob: walking forward or back bobs the view up and down only; strafing sways it left / right (and rolls) only;
+  a diagonal mixes both (the sway used to follow every step, so walking forward bobbed and swayed at once). The
+  first-person arms follow the same split.
+- Goobyr gun: 8 / 16 ammo, +4 per pickup, 120 rpm (one critter per shot instead of a canister of five).
+- NPCs aim small targets (a Goobyr) at their middle, not 40 cm above.
+
+### Removed
+- `AHitmenProjectile_Goobyr` / `BP_Projectile_Goobyr` (the canister: it still played the grenade's fire blast).
+
+### Fixed
+- On a dedicated server, guards never went back to their calm walk when on edge ended, nor drew their gun for a threat
+  investigation without a state change (their checks lived in a tick dedicated servers turn off): they run on a timer.
+- The Blueprint layout tool left its comment boxes white and titled "Comment" (the editor's defaults were applied after
+  ours): 141 boxes repaired.
+- San Lazaro: the village kiosk's keycard door was too narrow to walk through on the navmesh (its shaft rim stuck out
+  under the doorway); the rim's north block stops at the shaft.
+- Terrain tiles converted from the heightfield no longer keep a generated mound (`AHitmenTerrainTile::RefreshTile`).
+- Map bakes right after loading a level (the builders) missed the ground: its tile meshes were still compiling. The
+  bake waits for them (`PrepareTerrain`).
+- San Lazaro: the ridge over the cave (`CaveRoof`) is tagged `HitmenTerrain` like the rest of the ground (footsteps,
+  the spectator's floor, the maps).
+- Juice seen and heard on every machine: ability end (`Multicast_AbilityEnded`, `PlayEndedJuice`: jetpack, hook,
+  multi-kill), ammo pickup, pickpocket (the sound too), body stowed, camera alarm (unreliable multicasts), turret
+  hacked (reliable), minigun spin-up (`bSpinning`, skip owner), the dash's sound and streak for the others, the jump
+  pad for the others; match juice moves to the game state (`Juice_OnMatchPhaseChanged`, `Juice_OnCharacterKilled`
+  via `Multicast_CharacterKilled`) since the game mode only exists on the server. The rule is in Conventions.md.
+- Vaulting through a window put the head and the view into the wall above the opening (a standing body was moved
+  through it unswept); the body now goes through crouched, the view under the lintel.
+- The Goobyr's puff only plays when it goes, on every machine (it played at spawn too, and the unreliable multicast
+  sent right before `Destroy` could be lost on clients).
+- Gym armoury: the Sword and the Goobyr gun shared one pedestal and their labels overlapped; the Sword has its own
+  pedestal again.
+
 ## [0.11.0] - 2026-11-16
 
 ### Added
