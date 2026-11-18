@@ -20,7 +20,6 @@
 #include "Core/HitmenInterfaces.h"
 #include "Data/HitmenAnimSet.h"
 #include "Data/HitmenMatchRules.h"
-#include "Framework/HitmenGameModeBase.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "GameFramework/Character.h"
 #include "Components/CapsuleComponent.h"

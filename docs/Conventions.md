@@ -25,6 +25,8 @@
 | `SA_` | Sound attenuation | `SCL_` | Sound class |
 | `PM_` | Physical material | `L_` | Level |
 | `FNT_` | Font | `FF_` | Font face |
+| `CR_` | Control rig | `SCM_` | Sound control bus mix |
+| `PCG_` | PCG graph | | |
 
 C++ classes use the `Hitmen` prefix after the Unreal letter: `AHitmenWeaponBase`,
 `UHitmenAbility`, `FHitmenTeam`, `EHitmenAlertState`.
@@ -70,6 +72,13 @@ Source/Hitmen/
   native parents (purple box) to a Blueprint; Blueprint children of Blueprints inherit their
   parent's graphs instead. Hooks declared on components (inventory, melee, carry…) are overridden
   in a Blueprint subclass of the component.
+- `UHitmenBlueprintGraphTools::OrganizeBlueprint` does it for a whole Blueprint: the convention graphs, a comment box
+  sized to every event chain that has none (coloured by kind: Juice_On... purple, BeginPlay / Construct green, input
+  red, replicated events and OnRep_ cyan, widgets orange, Debug grey, the rest blue), a grey "NOT WIRED" box around
+  leftovers, off-code colours snapped to the code. `Tools/Editor/hitmen_check_blueprints.py` audits every Blueprint
+  (`AuditBlueprint`: prefix, Event Tick in use, game mode casts, nodes outside boxes, colours off the code, binds
+  outside Init, widgets reaching gameplay actors, a missing Juice graph) and must end with `problems 0`; with
+  `ORGANIZE = True` it organizes and saves each one first. Blueprint Assist (`F`) then formats inside the boxes.
 - Group every block with a comment box using the project colour code:
 
 | Block | Colour | RGB |
@@ -119,6 +128,9 @@ put gameplay logic in them. They run on every machine that sees the event.
 - Unreal coding standard; header comment `// Hitmen — <one-line purpose>`.
 - `UPROPERTY(EditDefaultsOnly/EditAnywhere, BlueprintReadOnly, Category="Hitmen|<Area>")` for
   tunables; no magic numbers in .cpp.
+- Gameplay code never includes a game mode header nor calls `GetAuthGameMode`: it broadcasts to (and asks)
+  `UHitmenGameEventSubsystem`; game modes bind it in `BindGameEvents`. Only the framework (controller RPCs to the lobby,
+  the session) talks to a game mode.
 - Delegates: `DECLARE_DYNAMIC_MULTICAST_DELEGATE_*` named `FOnHitmen<Something>` and exposed as
   `BlueprintAssignable` properties named `On<Something>`.
 - Server RPCs `Server_`, client RPCs `Client_`, multicasts `Multicast_`, rep notifies `OnRep_`.

@@ -29,11 +29,16 @@ public:
 
 	virtual void OnCharacterKilled(AHitmenCharacterBase* Victim, AController* Killer, AActor* DamageCauser, bool bHeadshot) override;
 
-	/** A player carrying the VIP body reached an active retrieval point. */
+	/** A player carrying the VIP body reached an active retrieval point (bound to the game events). */
 	virtual void OnVIPDelivered(APawn* Carrier, AHitmenRetrievalPoint* Point);
 
-	/** VIP body picked up / dropped (drives the sonar). */
+	/** VIP body picked up / dropped (drives the sonar; bound to the game events). */
 	virtual void OnVIPCarrierChanged(APawn* NewCarrier);
+
+protected:
+	virtual void BindGameEvents(UHitmenGameEventSubsystem& Events) override;
+
+public:
 
 	UFUNCTION(BlueprintCallable, Category="Hitmen|Match")
 	/** SpectateDelay: seconds before everyone becomes a watcher (negative: EndSpectateDelay). */

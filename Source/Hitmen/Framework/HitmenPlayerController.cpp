@@ -684,6 +684,7 @@ void AHitmenPlayerController::PublishEmotes(APawn* InPawn)
 
 void AHitmenPlayerController::RefreshHUDViews()
 {
+	PushVehicleView();
 	UHitmenUIEventSubsystem* UI = UHitmenUIEventSubsystem::Get(this);
 	const APawn* ViewPawn = GetPawn();
 	if (!UI || !ViewPawn)
@@ -1581,8 +1582,9 @@ namespace
 {
 	bool DebugAllowed(const UWorld* World)
 	{
-		const AHitmenGameModeBase* GM = World ? World->GetAuthGameMode<AHitmenGameModeBase>() : nullptr;
-		return GM && GM->AllowsDebugCommands();
+		// The game mode's CheatAccess, mirrored on the game state (InitGameState).
+		const AHitmenGameState* GS = World ? World->GetGameState<AHitmenGameState>() : nullptr;
+		return GS && World->GetNetMode() != NM_Client && GS->AreDebugCommandsAllowed();
 	}
 }
 
@@ -1965,7 +1967,6 @@ void AHitmenPlayerController::PlayerTick(float DeltaTime)
 	{
 		GetPawn()->AddMovementInput(FVector::UpVector, (bFlyUpHeld ? 1.f : 0.f) - (bFlyDownHeld ? 1.f : 0.f));
 	}
-	PushVehicleView();
 	if (IsLocalController())
 	{
 		UpdateSecurityFeed(DeltaTime);

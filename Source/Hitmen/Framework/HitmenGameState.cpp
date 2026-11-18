@@ -17,6 +17,7 @@ void AHitmenGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AHitmenGameState, Teams);
 	DOREPLIFETIME(AHitmenGameState, Craters);
+	DOREPLIFETIME(AHitmenGameState, MatchRules);
 	DOREPLIFETIME(AHitmenGameState, LobbySettings);
 	DOREPLIFETIME(AHitmenGameState, RoomCode);
 	DOREPLIFETIME(AHitmenGameState, MatchPhase);

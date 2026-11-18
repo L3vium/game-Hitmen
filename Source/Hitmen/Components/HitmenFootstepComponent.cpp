@@ -2,7 +2,7 @@
 
 #include "Components/HitmenFootstepComponent.h"
 #include "Movement/HitmenCharacterMovementComponent.h"
-#include "Framework/HitmenGameModeBase.h"
+#include "Framework/HitmenGameEventSubsystem.h"
 #include "Data/HitmenMatchRules.h"
 #include "AI/HitmenAISubsystem.h"
 #include "Data/HitmenSoundSet.h"
@@ -32,6 +32,14 @@ UHitmenFootstepComponent::UHitmenFootstepComponent()
 	AddSurface(SurfaceType3, 0.6f);  // Sand
 	AddSurface(SurfaceType4, 1.1f);  // Wood
 	AddSurface(SurfaceType5, 1.4f);  // Metal
+}
+
+void UHitmenFootstepComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	// The distance fallback is the only thing that ticks.
+	SetComponentTickEnabled(bUseDistanceFallback && !bExternalStepTiming);
+	LastLocation = GetOwner()->GetActorLocation();
 }
 
 void UHitmenFootstepComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -64,9 +72,8 @@ float UHitmenFootstepComponent::ComputeNoiseRadius(float SurfaceMultiplier) cons
 {
 	const ACharacter* Character = Cast<ACharacter>(GetOwner());
 	const UHitmenCharacterMovementComponent* Movement = Character ? Cast<UHitmenCharacterMovementComponent>(Character->GetCharacterMovement()) : nullptr;
-	const AHitmenGameModeBase* GM = GetWorld()->GetAuthGameMode<AHitmenGameModeBase>();
-	const UHitmenMatchRules* Rules = GM ? GM->GetRules() : nullptr;
-	if (!Movement || !Rules)
+	const UHitmenMatchRules* Rules = &UHitmenGameEventSubsystem::GetRules(this);
+	if (!Movement)
 	{
 		return 0.f;
 	}

@@ -217,7 +217,6 @@ class HITMEN_API AHitmenStone : public AHitmenProjectile
 
 public:
 	AHitmenStone();
-	virtual void Tick(float DeltaSeconds) override;
 
 protected:
 	/** Toon "noise" effect played where it lands. */
@@ -240,7 +239,10 @@ protected:
 	void Multicast_StoneNoise(FVector_NetQuantize Location);
 
 	bool bNoiseMade = false;
-	float NextPickupCheck = 0.f;
+	FTimerHandle PickupTimer;
+
+	/** Server, every 0.4 s once it has landed: a guard who came to look and stands next to it picks it up. */
+	void CheckPickup();
 };
 
 /** Wind grenade: bursts on impact and blows every character and loose object around away (the thrower too). */

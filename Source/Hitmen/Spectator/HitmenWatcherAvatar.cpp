@@ -122,6 +122,18 @@ void AHitmenWatcherAvatar::SetPresentation(bool bInShown, bool bGhost)
 	SetActorHiddenInGame(!bShown);
 	Orb->SetVisibility(bShown && !bShowGhost, true);
 	Ghost->SetVisibility(bShown && bShowGhost);
+	RefreshTickEnabled();
+}
+
+void AHitmenWatcherAvatar::RefreshTickEnabled()
+{
+	// It follows its watcher's view only while drawn or while its voice comes from it; it snaps there when it resumes.
+	const bool bNeeded = bShown || bVoiceProximity;
+	if (bNeeded && !IsActorTickEnabled())
+	{
+		bPlaced = false;
+	}
+	SetActorTickEnabled(bNeeded);
 }
 
 void AHitmenWatcherAvatar::SetVoice(bool bProximity, USoundAttenuation* Attenuation)
@@ -143,6 +155,7 @@ void AHitmenWatcherAvatar::SetVoice(bool bProximity, USoundAttenuation* Attenuat
 			VoiceTalker->Settings.AttenuationSettings = Attenuation;
 		}
 	}
+	RefreshTickEnabled();
 }
 
 void AHitmenWatcherAvatar::SetWatcher(AHitmenPlayerState* InWatcher)

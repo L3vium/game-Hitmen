@@ -6,6 +6,15 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
 ## [Unreleased]
 
 ### Added
+- `UHitmenGameEventSubsystem`: gameplay broadcasts kills, VIP delivery and VIP carrier changes and asks for the damage
+  policy and the rules; game modes bind them (`BindGameEvents`). No gameplay code calls a game mode any more. The
+  rules are replicated on the game state (clients read the real ones).
+- `AHitmenGameSession` (every game mode): players register with the online room, its size caps logins, the match phase
+  is advertised in the room's settings.
+- `UHitmenCosmeticPool`: tracers, smoke trails and light bursts are reused instead of spawned per shot.
+- Blueprint conventions tooling: `OrganizeBlueprint`, `CommentEventChains`, `AuditBlueprint`, `GetBlockColor` (all 7
+  colours) on `UHitmenBlueprintGraphTools`; `Tools/Editor/hitmen_check_blueprints.py` (all 128 Blueprints organized,
+  `problems 0`).
 - Chandeliers (`AHitmenChandelier`, `BP_Chandelier`): shoot the rope (or blast next to it) and it falls, killing whoever
   stands under it (credited to the shooter); the snap and the crash are heard (guards come to look), its light goes
   out, a Hazard on the maps. The fall replays from a replicated start time on every machine; late joiners find it
@@ -73,6 +82,10 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
   `GetLatestBuild.bat` (downloads the latest release; no Unreal, no login).
 
 ### Changed
+- Ticks: the VIP tracker, the stone and the NPCs' server checks run on timers; the footstep fallback no longer ticks
+  for the local player; watcher avatars tick only while shown or voicing; the spectator stops tracing its bounds while
+  still; the vehicle HUD view rides on the HUD refresh; the circuit breaker never ticks.
+- `EQ_HitmenSearch` is `EQS_HitmenSearch` (the EQS_ prefix); `CR_`, `SCM_`, `PCG_` in the prefix table.
 - Builds are no longer committed (`Builds/` is ignored): the Shipping build is a GitHub release, the Development
   build stays local. The repository history no longer holds old builds nor the Unity-era binaries (Git LFS from
   29.8 GB to about 2 GB).
@@ -95,6 +108,10 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
 - `AHitmenProjectile_Goobyr` / `BP_Projectile_Goobyr` (the canister: it still played the grenade's fire blast).
 
 ### Fixed
+- On a dedicated server, guards never went back to their calm walk when on edge ended, nor drew their gun for a threat
+  investigation without a state change (their checks lived in a tick dedicated servers turn off): they run on a timer.
+- The Blueprint layout tool left its comment boxes white and titled "Comment" (the editor's defaults were applied after
+  ours): 141 boxes repaired.
 - San Lazaro: the village kiosk's keycard door was too narrow to walk through on the navmesh (its shaft rim stuck out
   under the doorway); the rim's north block stops at the shaft.
 - Terrain tiles converted from the heightfield no longer keep a generated mound (`AHitmenTerrainTile::RefreshTile`).

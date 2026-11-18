@@ -1,4 +1,4 @@
-// Hitmen — Environment Query pieces for the search (EQ_HitmenSearch, built by UHitmenEditorTools): where a searching
+// Hitmen — Environment Query pieces for the search (EQS_HitmenSearch, built by UHitmenEditorTools): where a searching
 // guard looks next around the last known position (or a body it found)
 
 #pragma once

@@ -20,6 +20,8 @@ public class HitmenEditor : ModuleRules
 			"UnrealEd",
 			"AIModule",
 			"NavigationSystem",
+			"UMG",
+			"UMGEditor",
 			"AIGraph",
 			"BehaviorTreeEditor",
 			"AssetTools",

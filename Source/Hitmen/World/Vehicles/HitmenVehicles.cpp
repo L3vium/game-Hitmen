@@ -13,7 +13,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Characters/HitmenCharacterBase.h"
 #include "Components/HitmenHealthComponent.h"
-#include "Framework/HitmenGameModeBase.h"
+#include "Framework/HitmenGameEventSubsystem.h"
 #include "Weapons/HitmenProjectile.h"
 #include "AI/HitmenAISubsystem.h"
 #include "Hitmen.h"
@@ -278,8 +278,7 @@ float AHitmenVehiclePawn::TakeDamage(float DamageAmount, FDamageEvent const& Dam
 	}
 	if (Driver)
 	{
-		const AHitmenGameModeBase* GM = GetWorld()->GetAuthGameMode<AHitmenGameModeBase>();
-		if (GM && !GM->CanDamage(InstigatorActor, this))
+		if (!UHitmenGameEventSubsystem::CanDamage(this, InstigatorActor, this))
 		{
 			return 0.f;
 		}

@@ -556,7 +556,7 @@ sliding, crouch-walking.
   An investigation's timer starts on arrival (within 2.5 m), a walk that never arrives gives up after 30 s. Red when
   the fill completes while it sees you, when shot, when it witnesses a kill, or was already searching for you; gunfire
   heard sends it (yellow, gun drawn) to where the bullet landed.
-- Losing sight for a while → search state, driven by **EQS** (`EQ_HitmenSearch`, run by `BT_Search` with the
+- Losing sight for a while → search state, driven by **EQS** (`EQS_HitmenSearch`, run by `BT_Search` with the
   random-best-25% mode): candidates from `UEnvQueryGenerator_HitmenSearchSpots` (hiding spots — lockers, body
   containers, tall grass, actors tagged `HitmenHidingSpot` — seen from their front, the search center, random reachable
   points), reachable only, scored by: not claimed by a colleague (`UEnvQueryTest_HitmenSearchFree`, x2), in front of a
@@ -717,8 +717,17 @@ adaptation, so the image never drifts when you land, enter a room or leave a cav
   hard references to gameplay actors: the player controller binds to its pawn's components and
   pushes view models (inventory, abilities, vitals, carry, alert blips, emotes, spectator views)
   to `UHitmenUIEventSubsystem`; widgets bind to it, PlayerState and GameState only. NPC overhead
-  indicators are pushed by the NPC. Tick is only used for continuous work and disabled otherwise.
-- **Spawn once, show/hide.** Weapons and attachments are created at BeginPlay and hidden.
+  indicators are pushed by the NPC. Tick is only used for continuous work and disabled otherwise: periodic checks run
+  on timers (the VIP tracker, the stone, the NPCs' server checks every `RoutineCheckInterval`), the footstep fallback
+  ticks only for characters whose steps are not timed by their head bob, watcher avatars only while shown.
+- **Gameplay never calls the game mode.** It broadcasts to `UHitmenGameEventSubsystem` (`OnCharacterKilled`,
+  `OnVIPDelivered`, `OnVIPCarrierChanged`) and asks it (`CanDamage`, the game mode's damage policy; `GetRules`, the
+  game mode's rules on the server and the game state's replicated copy on clients). Game modes bind these in
+  `BindGameEvents` (InitGame). The game mode only exists on the server: what everyone sees goes through the game state.
+- **Game session.** `AHitmenGameSession` (every game mode): players register with the online room, its size caps the
+  logins, and the match phase is written in the room's settings (`HITMEN_PHASE`) for the room browser.
+- **Spawn once, show/hide.** Weapons and attachments are created at BeginPlay and hidden. Tracers and light bursts come
+  from a pool (`UHitmenCosmeticPool`): a finished one hides and is reused.
 - **Input lives in the PlayerController.** All Enhanced Input bindings are made in
   `AHitmenPlayerController`; the pawn only exposes functions, so the 3C Blueprint can be swapped.
 - **Server-authoritative.** Listen server; the server owns damage, AI, match state, pickups and

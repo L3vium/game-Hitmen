@@ -48,6 +48,7 @@ viewport looks at, snapped to the grid set at the top (50 cm), in the outliner f
 - **Checks**: **Rebuild navmesh** (save the map when it is done), **Check reach** and **Check doors** print to the Output
   Log and must end with `problems 0`. `Tools/Editor/hitmen_check_walls.py` (no wall top you can stand on within reach:
   walls are 30 cm, thinner than the 40 cm a top needs) and `hitmen_check_labels.py` must end with `problems 0` too.
+  So must `hitmen_check_blueprints.py` (Blueprints against docs/Conventions.md; `ORGANIZE = True` fixes the layout).
 
 ## Chandeliers
 Place `BP_Chandelier` (World/Interactables/Chandelier) **at the ceiling hook** and set **Rope Length** so it hangs about

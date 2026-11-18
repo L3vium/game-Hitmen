@@ -8,7 +8,7 @@
 #include "Components/HitmenFootstepComponent.h"
 #include "Components/HitmenCosmeticComponent.h"
 #include "Movement/HitmenCharacterMovementComponent.h"
-#include "Framework/HitmenGameModeBase.h"
+#include "Framework/HitmenGameEventSubsystem.h"
 #include "Framework/HitmenPlayerController.h"
 #include "Framework/HitmenGameState.h"
 #include "Data/HitmenMatchRules.h"
@@ -500,8 +500,7 @@ float AHitmenCharacterBase::TakeDamage(float DamageAmount, FDamageEvent const& D
 	}
 
 	AActor* InstigatorActor = EventInstigator ? EventInstigator->GetPawn() : DamageCauser;
-	const AHitmenGameModeBase* GM = GetWorld()->GetAuthGameMode<AHitmenGameModeBase>();
-	if (GM && !GM->CanDamage(InstigatorActor, this))
+	if (!UHitmenGameEventSubsystem::CanDamage(this, InstigatorActor, this))
 	{
 		return 0.f;
 	}
@@ -529,11 +528,11 @@ float AHitmenCharacterBase::TakeDamage(float DamageAmount, FDamageEvent const& D
 	{
 		Damage *= InstigatorCharacter->GetStatusEffects()->GetOutgoingDamageMultiplier();
 		// NPC shots scale with the difficulty chosen in the lobby.
-		if (!InstigatorCharacter->IsPlayerControlled() && GM)
+		if (!InstigatorCharacter->IsPlayerControlled())
 		{
 			if (const AHitmenGameState* GS = GetWorld()->GetGameState<AHitmenGameState>())
 			{
-				Damage *= GM->GetRules()->GetPreset(GS->GetLobbySettings().Difficulty).NPCDamageMultiplier;
+				Damage *= UHitmenGameEventSubsystem::GetRules(this).GetPreset(GS->GetLobbySettings().Difficulty).NPCDamageMultiplier;
 			}
 		}
 	}
@@ -638,9 +637,9 @@ void AHitmenCharacterBase::HandleDeath(AActor* Killer, AActor* DamageCauser, boo
 		{
 			KillerController = KillerPawn->GetController();
 		}
-		if (AHitmenGameModeBase* GM = GetWorld()->GetAuthGameMode<AHitmenGameModeBase>())
+		if (UHitmenGameEventSubsystem* Events = UHitmenGameEventSubsystem::Get(this))
 		{
-			GM->OnCharacterKilled(this, KillerController, DamageCauser, bHeadshot);
+			Events->OnCharacterKilled.Broadcast(this, KillerController, DamageCauser, bHeadshot);
 		}
 		UHitmenAISubsystem::ReportKill(this, this, Killer);
 	}

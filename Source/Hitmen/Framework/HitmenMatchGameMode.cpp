@@ -1,6 +1,7 @@
 // Hitmen — match game mode
 
 #include "Framework/HitmenMatchGameMode.h"
+#include "Framework/HitmenGameEventSubsystem.h"
 #include "Core/HitmenText.h"
 #include "UObject/UnrealType.h"
 #include "Components/HitmenHealthComponent.h"
@@ -28,6 +29,13 @@
 AHitmenMatchGameMode::AHitmenMatchGameMode()
 {
 	DefaultPawnClass = AHitmenPlayerCharacter::StaticClass();
+}
+
+void AHitmenMatchGameMode::BindGameEvents(UHitmenGameEventSubsystem& Events)
+{
+	Super::BindGameEvents(Events);
+	Events.OnVIPDelivered.AddUObject(this, &AHitmenMatchGameMode::OnVIPDelivered);
+	Events.OnVIPCarrierChanged.AddUObject(this, &AHitmenMatchGameMode::OnVIPCarrierChanged);
 }
 
 void AHitmenMatchGameMode::InitGameState()

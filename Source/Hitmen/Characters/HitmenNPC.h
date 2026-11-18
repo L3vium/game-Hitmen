@@ -375,6 +375,13 @@ protected:
 	bool bInBurstPause = false;
 	bool bWasOnEdge = false;
 
+	/** Server, every RoutineCheckInterval: walk speed when on edge ends, holster / draw, the sniper's aim. */
+	UPROPERTY(EditDefaultsOnly, Category="Hitmen|NPC", meta=(ClampMin="0.05", Units="s"))
+	float RoutineCheckInterval = 0.2f;
+
+	FTimerHandle RoutineTimer;
+	void RefreshRoutine();
+
 	virtual void OnDamaged(float Damage, AActor* InstigatorActor, bool bHeadshot) override;
 	virtual void HandleDeath(AActor* Killer, AActor* DamageCauser, bool bHeadshot) override;
 	virtual void HandleStatusAdded(EHitmenStatusEffect Status, AActor* StatusInstigator) override;

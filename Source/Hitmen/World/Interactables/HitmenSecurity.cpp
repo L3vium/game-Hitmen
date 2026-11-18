@@ -982,8 +982,7 @@ AHitmenCircuitBreaker::AHitmenCircuitBreaker()
 	// Fixtures are never vaulted, climbed or hung from.
 	Tags.AddUnique(HitmenTags::NoTraversal);
 	InteractionText = HITMEN_TEXT("Hitmen.CutPower", "Cut the power");
-	PrimaryActorTick.bCanEverTick = true;
-	PrimaryActorTick.bStartWithTickEnabled = false;
+	PrimaryActorTick.bCanEverTick = false;
 	Lever = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Lever"));
 	Lever->SetupAttachment(Root);
 	Lever->SetCollisionEnabled(ECollisionEnabled::NoCollision);

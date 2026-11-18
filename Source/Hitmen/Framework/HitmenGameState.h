@@ -10,6 +10,7 @@
 
 class AHitmenPlayerState;
 class AHitmenCharacterBase;
+class UHitmenMatchRules;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnHitmenGameStateEvent);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnHitmenMatchPhaseChanged, EHitmenMatchPhase, NewPhase);
@@ -132,6 +133,10 @@ public:
 
 	void SetDebugCommandsAllowed(bool bAllowed) { bDebugCommandsAllowed = bAllowed; }
 
+	/** The rules in play, replicated so clients read the real ones (UHitmenGameEventSubsystem::GetRules). */
+	const UHitmenMatchRules* GetMatchRules() const { return MatchRules; }
+	void SetMatchRules(UHitmenMatchRules* Rules) { MatchRules = Rules; }
+
 	/** Broadcast OnLobbyChanged locally (and to the UI event hub). */
 	void NotifyLobbyChanged();
 
@@ -175,6 +180,9 @@ protected:
 
 	UPROPERTY(Replicated)
 	bool bDebugCommandsAllowed = false;
+
+	UPROPERTY(Replicated)
+	TObjectPtr<UHitmenMatchRules> MatchRules;
 
 	/** Server world time when the countdown ends (0 = none). */
 	UPROPERTY(Replicated)

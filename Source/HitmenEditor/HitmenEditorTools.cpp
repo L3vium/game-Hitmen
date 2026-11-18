@@ -315,13 +315,13 @@ namespace
 	}
 
 	/**
-	 * EQ_HitmenSearch: where a searching guard looks next. Candidates around the search center (hiding spots, the center,
+	 * EQS_HitmenSearch: where a searching guard looks next. Candidates around the search center (hiding spots, the center,
 	 * random reachable points); reachable only; scored by: not claimed by a colleague, in front of a hiding spot, hidden
 	 * from the center, hidden from the guard, near the center. Generated here (edit this builder, not the asset).
 	 */
 	UEnvQuery* BuildSearchQuery(const FString& Folder)
 	{
-		UEnvQuery* Query = CreateOrLoadAsset<UEnvQuery>(Folder, TEXT("EQ_HitmenSearch"));
+		UEnvQuery* Query = CreateOrLoadAsset<UEnvQuery>(Folder, TEXT("EQS_HitmenSearch"));
 		auto& Options = Query->GetOptionsMutable();
 		Options.Reset();
 		UEnvQueryOption* Option = NewObject<UEnvQueryOption>(Query, NAME_None, RF_Transactional);
@@ -423,7 +423,7 @@ bool UHitmenEditorTools::BuildNPCBehaviorTrees(const FString& Folder)
 		B.Finish();
 	}
 
-	// ---- BT_Search: EQS (EQ_HitmenSearch) picks the next place to look around the last known position (or the body
+	// ---- BT_Search: EQS (EQS_HitmenSearch) picks the next place to look around the last known position (or the body
 	//      found), it is claimed, the guard walks there and looks around (the root loops it until the search ends) ----
 	UBehaviorTree* Search = CreateOrLoadAsset<UBehaviorTree>(Folder, TEXT("BT_Search"));
 	{

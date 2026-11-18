@@ -344,7 +344,7 @@ void AHitmenAbilityPickup::OnInteracted(AActor* Interactor)
 
 AHitmenStone::AHitmenStone()
 {
-	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bCanEverTick = false;
 	bExplodeOnImpact = false;
 	bStickOnImpact = false;
 	Movement->bShouldBounce = true;
@@ -365,6 +365,10 @@ bool AHitmenStone::OnImpact(const FHitResult& Hit)
 		}
 		Multicast_StoneNoise(Hit.ImpactPoint);
 		SetLifeSpan(RestLifetime);
+		if (HasAuthority())
+		{
+			GetWorldTimerManager().SetTimer(PickupTimer, this, &AHitmenStone::CheckPickup, 0.4f, true);
+		}
 	}
 	return false;
 }
@@ -385,14 +389,8 @@ void AHitmenStone::Multicast_StoneNoise_Implementation(FVector_NetQuantize Locat
 	}
 }
 
-void AHitmenStone::Tick(float DeltaSeconds)
+void AHitmenStone::CheckPickup()
 {
-	Super::Tick(DeltaSeconds);
-	if (!HasAuthority() || !bNoiseMade || GetWorld()->GetTimeSeconds() < NextPickupCheck)
-	{
-		return;
-	}
-	NextPickupCheck = GetWorld()->GetTimeSeconds() + 0.4f;
 	// A guard that came to look (investigating / searching) and stands next to it picks it up.
 	for (TActorIterator<AHitmenNPC> It(GetWorld()); It; ++It)
 	{

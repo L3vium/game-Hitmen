@@ -30,6 +30,7 @@ class HITMEN_API UHitmenFootstepComponent : public UActorComponent
 public:
 	UHitmenFootstepComponent();
 
+	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	UPROPERTY(BlueprintAssignable, Category="Hitmen|Footstep")
@@ -39,7 +40,14 @@ public:
 	void HandleFootstep(FName FootBone = NAME_None);
 
 	/** The owner times its own steps (first-person head bob): notifies and the distance fallback stay silent. */
-	void SetExternalStepTiming(bool bExternal) { bExternalStepTiming = bExternal; }
+	void SetExternalStepTiming(bool bExternal)
+	{
+		if (bExternal != bExternalStepTiming)
+		{
+			bExternalStepTiming = bExternal;
+			SetComponentTickEnabled(!bExternal && bUseDistanceFallback);
+		}
+	}
 
 	/** A step from the external timer (same sound, noise and VFX as a notify). */
 	void HandleTimedFootstep() { HandleFootstepInternal(NAME_None); }

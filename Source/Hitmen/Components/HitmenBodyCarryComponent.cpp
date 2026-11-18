@@ -3,7 +3,7 @@
 #include "Components/HitmenBodyCarryComponent.h"
 #include "Characters/HitmenCharacterBase.h"
 #include "Components/HitmenHealthComponent.h"
-#include "Framework/HitmenMatchGameMode.h"
+#include "Framework/HitmenGameEventSubsystem.h"
 #include "Data/HitmenMatchRules.h"
 #include "Inventory/HitmenInventoryComponent.h"
 #include "Net/UnrealNetwork.h"
@@ -100,9 +100,9 @@ void UHitmenBodyCarryComponent::NotifyGameMode() const
 	{
 		return;
 	}
-	if (AHitmenMatchGameMode* GM = GetWorld()->GetAuthGameMode<AHitmenMatchGameMode>())
+	if (UHitmenGameEventSubsystem* Events = UHitmenGameEventSubsystem::Get(this))
 	{
-		GM->OnVIPCarrierChanged(CarriedBody ? Cast<APawn>(GetOwner()) : nullptr);
+		Events->OnVIPCarrierChanged.Broadcast(CarriedBody ? Cast<APawn>(GetOwner()) : nullptr);
 	}
 }
 

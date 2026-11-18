@@ -22,7 +22,7 @@
 #include "World/Interactables/HitmenKeycardPickup.h"
 #include "Data/HitmenWeaponData.h"
 #include "Data/HitmenMatchRules.h"
-#include "Framework/HitmenGameModeBase.h"
+#include "Framework/HitmenGameEventSubsystem.h"
 #include "Framework/HitmenGameState.h"
 #include "StatusEffects/HitmenStatusEffectComponent.h"
 #include "Core/HitmenTeamLibrary.h"
@@ -152,6 +152,24 @@ void AHitmenNPC::UpdateAimPose()
 	}
 }
 
+void AHitmenNPC::RefreshRoutine()
+{
+	// On edge ends without a state change: back to the calm stroll.
+	if (AlertComponent && AlertComponent->IsOnEdge() != bWasOnEdge)
+	{
+		bWasOnEdge = AlertComponent->IsOnEdge();
+		RefreshWalkSpeed();
+	}
+	// Holster or draw (a threat investigation can start without a state change).
+	RefreshWeaponCarry();
+	// Snipers aim only at a target they see: the server decides, every machine shows it.
+	if (bIsSniper)
+	{
+		const AActor* Target = AlertComponent ? AlertComponent->GetTarget() : nullptr;
+		bSniperAiming = Target && !IsDead() && Weapon && AlertComponent->GetAlertState() == EHitmenAlertState::Combat && AlertComponent->IsTargetVisible();
+	}
+}
+
 void AHitmenNPC::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -159,23 +177,7 @@ void AHitmenNPC::Tick(float DeltaSeconds)
 	{
 		UpdateAimPose();
 	}
-	// On edge ends without a state change: back to the calm stroll.
-	if (HasAuthority() && AlertComponent && AlertComponent->IsOnEdge() != bWasOnEdge)
-	{
-		bWasOnEdge = AlertComponent->IsOnEdge();
-		RefreshWalkSpeed();
-	}
-	// Holster or draw (a threat investigation can start without a state change).
-	if (HasAuthority())
-	{
-		RefreshWeaponCarry();
-	}
-	// Snipers aim only at a target they see: the server decides, every machine shows it.
 	const AActor* Target = AlertComponent ? AlertComponent->GetTarget() : nullptr;
-	if (bIsSniper && HasAuthority())
-	{
-		bSniperAiming = Target && !IsDead() && Weapon && AlertComponent->GetAlertState() == EHitmenAlertState::Combat && AlertComponent->IsTargetVisible();
-	}
 	// Snipers: a thin red line from the weapon to the target while aiming (every machine).
 	if (!bIsSniper || GetNetMode() == NM_DedicatedServer)
 	{
@@ -502,6 +504,10 @@ void AHitmenNPC::BeginPlay()
 	}
 	// Every guard ticks for its combat aim pose (raised weapon); only snipers need every frame (aim laser).
 	SetActorTickEnabled(GetNetMode() != NM_DedicatedServer || bIsSniper);
+	if (HasAuthority())
+	{
+		GetWorldTimerManager().SetTimer(RoutineTimer, this, &AHitmenNPC::RefreshRoutine, RoutineCheckInterval, true, FMath::FRand() * RoutineCheckInterval);
+	}
 	SetActorTickInterval(bIsSniper ? 0.f : 0.1f);
 	AlertComponent->SetReactsToNoises(bReactsToNoises);
 	// Bodies are a visual cue: only sentries (Hold Position + deaf) ignore them, because a sentry's
@@ -714,11 +720,9 @@ void AHitmenNPC::FireAt(const FVector& Location)
 		return;
 	}
 	float AimError = 3.f;
-	const AHitmenGameModeBase* GM = GetWorld()->GetAuthGameMode<AHitmenGameModeBase>();
-	const AHitmenGameState* GS = GetWorld()->GetGameState<AHitmenGameState>();
-	if (GM && GS)
+	if (const AHitmenGameState* GS = GetWorld()->GetGameState<AHitmenGameState>())
 	{
-		AimError = GM->GetRules()->GetPreset(GS->GetLobbySettings().Difficulty).NPCAimErrorDegrees;
+		AimError = UHitmenGameEventSubsystem::GetRules(this).GetPreset(GS->GetLobbySettings().Difficulty).NPCAimErrorDegrees;
 	}
 	// Pacing (Hitman-like): raise the weapon, a short burst at a slow rate, a pause, again.
 	const UHitmenMatchRules& Rules = UHitmenAISubsystem::GetRules(this);

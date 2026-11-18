@@ -95,6 +95,8 @@ protected:
 	float FocusInterval = 0.1f;
 
 	void ClampToBounds();
+	/** Where the last clamp left it (the clamp traces: skipped while it does not move). */
+	FVector LastClampedLocation = FVector(TNumericLimits<float>::Max());
 	/** Top of the terrain (actors tagged HitmenTerrain, landscapes) under XY, else the lowest surface there. */
 	float FindGroundBelow(const FVector& Location) const;
 	void ApplySpeed();
