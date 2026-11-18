@@ -112,6 +112,7 @@ put gameplay logic in them. They run on every machine that sees the event.
 | Turret hacked | reliable multicast |
 | Jump pad | both overlaps locally, multicast for the others |
 | Goobyr | replicated state and cling spot |
+| Chandelier rope cut / crash | replicated cut time, the fall replayed on every machine (`Juice_OnRopeCut`, `Juice_OnCrashed`) |
 | Match phase, kills | game state OnRep / multicast |
 
 ## C++ style

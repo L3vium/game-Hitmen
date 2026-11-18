@@ -478,6 +478,47 @@ if wanted("sanlazaro"):
     les.save_current_level()
     log("sanlazaro: thinned", thinned, "wall pieces, raised", raised, "maze pieces")
 
+CHANDELIER_FOLDER = "/Game/Hitmen/World/Interactables/Chandelier"
+IMPACT_FX = VFX + "Flipbook_VFX/Shared/Particles/Impact/OneShot/NS_Impact_01_OS"
+
+if wanted("chandelier"):
+    # Chandeliers: shoot the rope and it falls on whoever stands under it. BP_Chandelier (placeholder meshes, synthesized
+    # snap and crash, Hazard map marker); the gym's station in the AI pen; in San Lazaro over guards on duty indoors.
+    import_synth(["SW_RopeSnap", "SW_ChandelierCrash"])
+    chandelier_bp = load(CHANDELIER_FOLDER + "/BP_Chandelier") or hitmen_common.make_blueprint("BP_Chandelier", CHANDELIER_FOLDER, unreal.HitmenChandelier)
+    default = hitmen_common.cdo(chandelier_bp)
+    instances = "/Game/Hitmen/Materials/Instances/"
+    hitmen_common.set_mesh(hitmen_common.component(default, "mesh"), hitmen_common.SHAPES["cylinder"], (1.5, 1.5, 0.3), load(instances + "MI_Gold"), (0, 0, -15))
+    hitmen_common.set_mesh(hitmen_common.component(default, "rope"), hitmen_common.SHAPES["cylinder"], (0.03, 0.03, 1.0), load(instances + "MI_Dark"), None)
+    hitmen_common.set_props(default, display_name=unreal.Text("Chandelier"), snap_sound=load(SYNTH_FOLDER + "/SW_RopeSnap"),
+                            crash_sound=load(SYNTH_FOLDER + "/SW_ChandelierCrash"), snap_effect=load(IMPACT_FX), crash_effect=load(DUST_FX),
+                            crash_effect_scale=1.3)
+    marker = hitmen_common.component(default, "map_marker")
+    hazard = load("/Game/Hitmen/Data/MapMarkers/DA_MapMarker_Hazard")
+    if marker and hazard:
+        marker.set_editor_property("type", hazard)
+    unreal.BlueprintEditorLibrary.compile_blueprint(chandelier_bp)
+    save(chandelier_bp)
+    import hitmen_levels
+    importlib.reload(hitmen_levels)
+    import hitmen_sanlazaro
+    importlib.reload(hitmen_sanlazaro)
+    les, eas = editor_subsystems()
+    les.load_level("/Game/Hitmen/Maps/L_Gym")
+    if any(isinstance(a, unreal.HitmenChandelier) for a in eas.get_all_level_actors()):
+        log("chandelier: gym already has its station")
+    else:
+        hitmen_levels.build_gym_chandeliers()
+        les.save_current_level()
+        log("chandelier: gym station (2 chandeliers, a guard)")
+    les.load_level("/Game/Hitmen/Maps/L_LDTest")
+    if any(isinstance(a, unreal.HitmenChandelier) for a in eas.get_all_level_actors()):
+        log("chandelier: San Lazaro already has them")
+    else:
+        count = hitmen_sanlazaro.place_chandeliers()
+        les.save_current_level()
+        log("chandelier: San Lazaro", count, "over VIP spots and guard posts")
+
 if wanted("gym_walls"):
     # The gym's low wall in front of the turret: 30 cm like every wall (climb over, never walk along it).
     les, eas = editor_subsystems()

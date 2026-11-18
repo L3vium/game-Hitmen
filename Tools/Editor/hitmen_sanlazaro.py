@@ -1146,6 +1146,55 @@ def build_gameplay(info):
 # Build
 # ---------------------------------------------------------------------------------------------
 
+def place_chandeliers(max_count=6, spacing=1500.0, folder="Gameplay/Chandeliers"):
+    """Chandeliers where people stand indoors: over the VIP candidates' spots first (a falling chandelier makes a fine
+    accident), then where guards start their rounds, mansion first. Each needs a built ceiling 3.3 to 9 m over the floor
+    and room around it (rope so it hangs 2.6 m over the floor), at least `spacing` apart. Shoot the rope and it falls.
+    Used by build() and hitmen_patch_0120 (step chandelier)."""
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    statics = [unreal.ObjectTypeQuery.OBJECT_TYPE_QUERY1, unreal.ObjectTypeQuery.OBJECT_TYPE_QUERY2]
+
+    def first_geometry(start, end, ignore):
+        # The first level geometry along the way (lamps, volumes and fixtures are not a floor or a ceiling).
+        for hit in unreal.SystemLibrary.line_trace_multi_for_objects(world, start, end, statics, False, ignore, unreal.DrawDebugTrace.NONE, True) or []:
+            t = hit.to_tuple()
+            if isinstance(t[9], unreal.StaticMeshActor) or (t[9] and t[9].actor_has_tag("HitmenTerrain")):
+                return t
+        return None
+
+    def rank(npc):
+        folder_path = str(npc.get_folder_path())
+        return (0 if "VIPCandidate" in npc.get_actor_label() else 1, 0 if npc.get_actor_location().x > 3500 and npc.get_actor_location().y < -1000 else 1,
+                npc.get_actor_label())
+
+    people = sorted((a for a in L.EAS.get_all_level_actors() if isinstance(a, unreal.HitmenNPC)), key=rank)
+    placed = []
+    for npc in people:
+        if len(placed) >= max_count:
+            break
+        at = npc.get_actor_location()
+        if any(math.hypot(at.x - p.x, at.y - p.y) < spacing for p in placed):
+            continue
+        down = first_geometry(at, unreal.Vector(at.x, at.y, at.z - 400), [npc])
+        if not down:
+            continue
+        floor_z = down[4].z
+        up = first_geometry(unreal.Vector(at.x, at.y, floor_z + 100), unreal.Vector(at.x, at.y, floor_z + 900), [npc])
+        if not up or up[9].actor_has_tag("HitmenTerrain") or up[4].z - floor_z < 330:
+            continue
+        ceiling_z = up[4].z
+        rope = max(40.0, ceiling_z - (floor_z + 260.0) - 30.0)
+        body = unreal.Vector(at.x, at.y, ceiling_z - rope - 15.0)
+        blockers = [a for a in unreal.SystemLibrary.box_overlap_actors(world, body, unreal.Vector(80, 80, 20), statics, None, [npc]) or []
+                    if isinstance(a, unreal.StaticMeshActor)]
+        if blockers:
+            continue
+        if L.chandelier((at.x, at.y, ceiling_z), rope, folder):
+            placed.append(at)
+            log("chandelier over", npc.get_actor_label(), "rope", int(rope))
+    return len(placed)
+
+
 def build():
     new_map("L_LDTest")
     game_mode("BP_GM_Match")
@@ -1168,6 +1217,7 @@ def build():
     build_gameplay(info)
     build_grass(info)
     build_terrain(holes)
+    place_chandeliers()
     # Map definition: square bounds around the outline (minimap, pause map, spectator limits).
     data = load(path("Data", "Maps", "DA_Map_LDTest"))
     if data:

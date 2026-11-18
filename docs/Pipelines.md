@@ -49,6 +49,13 @@ viewport looks at, snapped to the grid set at the top (50 cm), in the outliner f
   Log and must end with `problems 0`. `Tools/Editor/hitmen_check_walls.py` (no wall top you can stand on within reach:
   walls are 30 cm, thinner than the 40 cm a top needs) and `hitmen_check_labels.py` must end with `problems 0` too.
 
+## Chandeliers
+Place `BP_Chandelier` (World/Interactables/Chandelier) **at the ceiling hook** and set **Rope Length** so it hangs about
+2.6 m over the floor (the rope and its hitbox stretch to it). Put it where someone stands: a guard on duty, a VIP spot.
+The team swaps **Mesh** (pivot where the rope ties on), **Rope** (100 cm tall, centred), the light and the juice (snap
+and crash sounds and effects, `Juice_OnRopeCut` / `Juice_OnCrashed`). `hitmen_sanlazaro.place_chandeliers()` places
+them over VIP spots and guard starts indoors; `hitmen_levels.build_gym_chandeliers()` builds the gym's gantry.
+
 ## Destruction (walls, cover, props, craters)
 
 Every explosion breaks and digs the same way (Project Settings -> Hitmen -> Destruction: the shares, the switches per
@@ -121,7 +128,7 @@ Anything can show on the minimap and the pause map:
    marker with **Set Marker Visible** (a disabled camera, an unused retrieval point do it already).
 
 Retrieval points and security cameras carry one (`DA_MapMarker_RetrievalPoint`, `DA_MapMarker_Camera`), and so do
-lockers, body containers, distractions, containers, keycards, consoles, hack panels, breakers, drinks and barrels
+lockers, body containers, distractions, containers, keycards, consoles, hack panels, breakers, drinks, barrels and chandeliers
 (`DA_MapMarker_HidingSpot`, `_Distraction`, `_Container`, `_Keycard`, `_Device`, `_Hazard`). You, teammates, the VIP
 and the NPCs (diamonds, vision cones) are drawn from the game state, not markers.
 

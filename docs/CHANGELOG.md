@@ -6,6 +6,11 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
 ## [Unreleased]
 
 ### Added
+- Chandeliers (`AHitmenChandelier`, `BP_Chandelier`): shoot the rope (or blast next to it) and it falls, killing whoever
+  stands under it (credited to the shooter); the snap and the crash are heard (guards come to look), its light goes
+  out, a Hazard on the maps. The fall replays from a replicated start time on every machine; late joiners find it
+  down. Gym: a gantry in the AI pen with a guard under one of two; San Lazaro: six, over VIP spots and guard starts
+  indoors (`place_chandeliers`). Synthesized snap and crash (`SW_RopeSnap`, `SW_ChandelierCrash`).
 - Goobyr gun fires a Goobyr itself, one per shot (`AHitmenWeapon_Creature`, weapon data `CreatureClass`,
   `CreatureLaunchLift`; `BP_Weapon_Creature`). The critter (`AHitmenGoobyr`, was `AHitmenHamster`; `BP_Goobyr` in
   `Characters/Goobyr`) hops up ledges toward its prey, leaps on (`LeapRange`, `LeapArc`) and clings to a bone

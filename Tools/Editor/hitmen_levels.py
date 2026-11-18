@@ -775,8 +775,33 @@ def build_gym():
     block(-400, py0 - 60, 40, 40, 380, GRID_DARK, G)
     pen_camera = spawn(bp("World/Interactables/Security/BP_SecurityCamera"), (-400, py0 - 20, 360), (0, -60, 0), folder=G)
     label(-400, py0 - 60, 380, "CAMERA ALARM  calls the pen")
+    build_gym_chandeliers()
     check_pickups_clear()
     save_map()
+
+
+CHANDELIER_BP = "World/Interactables/Chandelier/BP_Chandelier"
+
+
+def chandelier(hook, rope_length, folder):
+    """A chandelier hanging rope_length under its ceiling hook (BP_Chandelier: shoot the rope)."""
+    actor = spawn(bp(CHANDELIER_BP), hook, folder=folder)
+    if actor:
+        actor.set_editor_property("rope_length", float(rope_length))
+    return actor
+
+
+def build_gym_chandeliers(G="Gym/Chandelier"):
+    """In the AI pen, west of its pillar: a gantry (two posts, a beam 5.2 m up) with two chandeliers, a guard on duty
+    under the first. Used by build_gym and by hitmen_patch_0120 (step chandelier) on the hand-edited L_Gym."""
+    x, y0, y1, top = -800.0, 2150.0, 2750.0, 520.0
+    for y in (y0, y1):
+        block(x, y, 30, 30, top, GRID_DARK, G)
+    box((x, (y0 + y1) / 2, top + 15), (40, y1 - y0 + 30, 30), GRID_DARK, folder=G)
+    for y in (2300.0, 2600.0):
+        chandelier((x, y, top), 150, G)
+    npc("guard", (x, 2300, 0), 0, folder="AI/Chandelier", stationary=True)
+    label(x, 2450, top + 30, "CHANDELIER  shoot the rope: it falls on whoever stands under it", 30)
 
 
 # The gym's AI pen (x -1400..1400, y 1200..3600; a pillar at (0, 2300), the sniper tower at (-200, 3350)): one of each

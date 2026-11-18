@@ -247,7 +247,7 @@ INTERACTABLE_MARKERS = {
     "Container": ("Containers", (0.95, 0.6, 0.25), "SQUARE", 32, ("HitmenContainer",)),
     "Keycard": ("Keycards", (0.3, 0.6, 1.0), "TRIANGLE", 33, ("HitmenKeycardPickup",)),
     "Device": ("Security devices", (0.45, 0.85, 0.4), "TRIANGLE", 34, ("HitmenControlConsole", "HitmenHackPanel", "HitmenCircuitBreaker")),
-    "Hazard": ("Hazards", (1.0, 0.4, 0.3), "RING", 35, ("HitmenPoisonableDrink", "HitmenExplosiveBarrel")),
+    "Hazard": ("Hazards", (1.0, 0.4, 0.3), "RING", 35, ("HitmenPoisonableDrink", "HitmenExplosiveBarrel", "HitmenChandelier")),
 }
 
 
@@ -2287,6 +2287,10 @@ def build_world(mats, weapons):
     fixture("BP_ExplosiveBarrel", unreal.HitmenExplosiveBarrel, W + "/Barrel", {"mesh": ("cylinder", (0.6, 0.6, 1.0), mi["MI_Red"], (0, 0, 50))},
             {"explosion_effect": load("/Game/Vefects/Anime_Stylized_VFX/VFX/Particles/NS_Explosion_Fire_Ground"), "explosion_effect_scale": 1.6})
     fixture("BP_BreakableWall", unreal.HitmenBreakableWall, W + "/Breakable", {"mesh": ("cube", (3.0, 0.3, 3.0), mi["MI_Stone"], (0, 0, 150))})
+    # Chandelier: the actor sits at the ceiling hook; the chandelier hangs RopeLength under it on a rope stretched to it.
+    # Sounds and effects: hitmen_patch_0120.py step "chandelier" (synthesized placeholders, swap them on the BP).
+    fixture("BP_Chandelier", unreal.HitmenChandelier, W + "/Chandelier",
+            {"mesh": ("cylinder", (1.5, 1.5, 0.3), mi["MI_Gold"], (0, 0, -15)), "rope": ("cylinder", (0.03, 0.03, 1.0), mi["MI_Dark"], None)})
     mounted = fixture("BP_MountedGun", unreal.HitmenMountedGun, V, {"mesh": ("cylinder", (0.12, 0.12, 1.4), mi["MI_Dark"], (70, 0, 0)),
                                                           "tripod": ("cone", (0.9, 0.9, 0.85), mi["MI_Metal"], (0, 0, -35)),
                                                           "shield": ("cube", MOUNTED_GUN_SHIELD[1], mi["MI_Metal"], MOUNTED_GUN_SHIELD[0])})

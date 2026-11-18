@@ -438,6 +438,7 @@ act (fire for the lighter, notes for the remote distraction, a swirl for blink a
 |---|---|
 | Tall grass | Crouched inside = hidden (dark soft vignette and an eye-off mark on screen) |
 | Explosive barrel (red) | Explodes when shot (effect, sound, view shake); blasts set off nearby barrels in a chain |
+| Chandelier | Hangs from a ceiling on a rope. Shoot the rope (its hitbox is wider than the rope, `RopeHitRadius` 9 cm) or set off a blast next to it: it falls (`FallGravity`) and kills whoever stands under it when it lands (`CrushRadius` 1.1 m, `CrushDamage` 500), credited to whoever cut it. The snap is heard close by, the crash far (`CrashNoiseRadius` 25 m): guards come to look. Its light goes out. A Hazard on the maps. Gym: a gantry in the AI pen with a guard under one of two chandeliers; San Lazaro: over four VIP spots in the mansion, the cave and the estate front |
 | Ladder / gutter | Automatic climb. `bAllowTopEntry` (shaft ladders): stepping or dropping into the shaft from any side grabs the ladder at its top, and the keys that walked you in take you down until released (`TopEntryReach`: the grab fills the shaft) |
 | Zipline | Automatic, up/down |
 | Jump pad | Launches high |

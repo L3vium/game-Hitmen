@@ -1,7 +1,7 @@
 """Synthesized sounds the sound packs do not cover (headshot, Goobyr squeaks, zipline clamp and cable loop, the tank's
-engine, tracks, turret, start-up, shut-down, reload clank and ricochet), written as
+engine, tracks, turret, start-up, shut-down, reload clank and ricochet, the chandelier's rope snap and crash), written as
 16-bit mono WAVs into Tools/Audio/Synth. Re-run to regenerate; Tools/Editor/hitmen_patch_0100.py (step "sounds") and
-hitmen_patch_0110.py (step "zipline") and hitmen_patch_0120.py (step "tank_sound") import them.
+hitmen_patch_0110.py (step "zipline") and hitmen_patch_0120.py (steps "tank_sound", "chandelier") import them.
 
     python Tools/Audio/hitmen_synth_sfx.py
 """
@@ -169,6 +169,52 @@ def ricochet(rng):
     return ping + tick
 
 
+def rope_snap(rng):
+    """A rope giving way: a few fibre ticks, then a dry whip-crack and a short creak of the hook (0.45 s)."""
+    time = t(0.45)
+    out = np.zeros_like(time)
+    for start, amp in ((0.0, 0.25), (0.025, 0.35), (0.045, 0.3)):
+        tick = bandpass_noise(0.012, 1500, 7000, rng) * np.exp(-t(0.012) / 0.003) * amp
+        i = int(start * RATE)
+        out[i:i + len(tick)] += tick
+    crack_at = int(0.07 * RATE)
+    crack = bandpass_noise(0.06, 600, 6000, rng) * np.exp(-t(0.06) / 0.012)
+    out[crack_at:crack_at + len(crack)] += crack * 1.3
+    creak_time = time[crack_at:] - time[crack_at]
+    freq = 420.0 - 160.0 * creak_time / creak_time[-1]
+    creak = np.sin(2 * np.pi * np.cumsum(freq) / RATE) * np.exp(-creak_time / 0.12) * 0.25
+    creak *= 1.0 + 0.6 * np.sign(np.sin(2 * np.pi * 31 * creak_time))
+    out[crack_at:] += creak
+    return out
+
+
+def chandelier_crash(rng):
+    """A chandelier hitting the floor: a heavy thump, glass shattering (many short bright tinkles) and brass rattling
+    down (1.6 s)."""
+    time = t(1.6)
+    thump = np.sin(2 * np.pi * (70 + 40 * np.exp(-time / 0.05)) * time) * np.exp(-time / 0.09) * 1.2
+    smash = bandpass_noise(1.6, 1800, 12000, rng) * np.exp(-time / 0.18) * 0.9
+    glass = np.zeros_like(time)
+    for _ in range(140):
+        start = rng.exponential(0.22)
+        if start > 1.4:
+            continue
+        freq = rng.uniform(2800, 9500)
+        length = rng.uniform(0.03, 0.12)
+        local = t(length)
+        tinkle = np.sin(2 * np.pi * freq * local) * np.exp(-local / (length / 3)) * rng.uniform(0.1, 0.45) * np.exp(-start / 0.5)
+        i = int(start * RATE)
+        glass[i:i + len(tinkle)] += tinkle[:len(glass) - i]
+    rattle = np.zeros_like(time)
+    for _ in range(18):
+        start = rng.uniform(0.05, 0.9)
+        local = t(0.08)
+        hit = sum(np.sin(2 * np.pi * f * local) for f in (820, 1370, 2140)) * np.exp(-local / 0.025) * rng.uniform(0.1, 0.3)
+        i = int(start * RATE)
+        rattle[i:i + len(hit)] += hit
+    return thump + smash + glass + rattle
+
+
 def main():
     rng = np.random.default_rng(7)
     write("SW_Headshot", headshot(rng))
@@ -184,6 +230,8 @@ def main():
     write("SW_TankShutdown", tank_shutdown(rng))
     write("SW_TankReload", tank_reload(rng))
     write("SW_Ricochet", ricochet(rng))
+    write("SW_RopeSnap", rope_snap(rng))
+    write("SW_ChandelierCrash", chandelier_crash(rng))
 
 
 if __name__ == "__main__":
