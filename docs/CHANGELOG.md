@@ -5,6 +5,11 @@ Versions before 0.1.0 belong to the Unity prototype (see git history before the 
 
 ## [Unreleased]
 
+### Fixed
+- `BuildGame.bat` works on a fresh clone: with the editor closed, `package_builds.ps1` builds the `HitmenEditor`
+  target before BuildCookRun (the cook runs the editor, and `-NoCompileEditor` skipped building it, so the cook failed
+  on a missing `HitmenEditor.target`). With the editor open it packages with the editor's current binaries.
+
 ## [0.12.0] - 2026-11-18
 
 ### Added

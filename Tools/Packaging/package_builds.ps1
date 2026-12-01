@@ -39,6 +39,23 @@ $EngineRoot = Resolve-EngineRoot
 $RunUAT = Join-Path $EngineRoot 'Engine\Build\BatchFiles\RunUAT.bat'
 $Uproject = Join-Path $Root 'Hitmen.uproject'
 
+# The cook runs the editor (UnrealEditor-Cmd + UnrealEditor-Hitmen.dll), and -NoCompileEditor (needed while the
+# editor is open with Live Coding) skips building it. On a fresh clone, or after a source change with the editor
+# closed, the editor binaries are missing or stale: build the editor target first so the cook always has one.
+$EditorOpen = Get-CimInstance Win32_Process -Filter "Name='UnrealEditor.exe'" |
+    Where-Object { $_.CommandLine -like '*Hitmen.uproject*' }
+if ($EditorOpen) {
+    Write-Host '=== Editor open: packaging with its current binaries (rebuild with Tools/Editor/ue_rebuild.ps1 first if the C++ changed).'
+} else {
+    $BuildBat = Join-Path $EngineRoot 'Engine\Build\BatchFiles\Build.bat'
+    Write-Host '=== HitmenEditor: building the editor target (the cook needs it)'
+    & $BuildBat HitmenEditor Win64 Development "-Project=$Uproject" -WaitMutex -NoHotReload
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Building HitmenEditor failed (exit $LASTEXITCODE): fix the compile errors above."
+        exit 1
+    }
+}
+
 $Targets = @()
 if ($Config -in @('Both', 'Dev')) { $Targets += @{ Name = 'Dev'; Client = 'Development'; Temp = '_DevTmp'; Dest = 'Windows Dev' } }
 if ($Config -in @('Both', 'Shipping')) { $Targets += @{ Name = 'Shipping'; Client = 'Shipping'; Temp = '_ShipTmp'; Dest = 'Windows' } }

@@ -50,7 +50,8 @@ Engine: the launcher install of UE_5.7 (now `C:\Program Files\Epic Games\UE_5.7`
   to `Builds/Hitmen-<ver>-Windows.zip` and keeps the last 3 symbol folders; `publish_release.ps1` (GitHub CLI) uploads
   it; `GetLatestBuild.bat` downloads it (no Unreal, no login). RunUAT breaks on an archive path with a
   space: archive to `Builds/_DevTmp`, flatten the nested `Windows/` folder, then move it.
-  Pass `-NoCompileEditor` to package with the editor open (UBT refuses to build the editor
+  With the editor closed, `package_builds.ps1` builds the `HitmenEditor` target first (the cook runs it; a fresh
+  clone has none). Pass `-NoCompileEditor` to package with the editor open (UBT refuses to build the editor
   target while Live Coding is active). `Tools/Packaging/package_builds.ps1 -Version x.y.z` does all of
   this, keeps each build's `Saved` folder (crash reports) and archives the PDB in `Builds/_Symbols`.
 - Crash reports: `python Tools/Debug/hitmen_crash_report.py "Builds/Windows Dev"` groups and
